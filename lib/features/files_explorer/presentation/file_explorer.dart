@@ -425,18 +425,29 @@ class FileExplorerPageState extends State<FileExplorerPage> {
   /// Opens search for the current folder (not its subfolders). A folder
   /// picked there is opened here.
   Future<void> onSearchPressed() async {
-    final folder = await Navigator.of(context).push<Directory>(
-      MaterialPageRoute(
-        builder:
-            (_) => SearchPage(
-              rootPath: controller.getCurrentPath,
-              controller: controller,
-              explorerState: this,
-            ),
-      ),
+    final route = MaterialPageRoute<Directory>(
+      builder:
+          (_) => SearchPage(
+            rootPath: controller.getCurrentPath,
+            controller: controller,
+            explorerState: this,
+          ),
     );
+    _searchRoute = route;
+    final folder = await Navigator.of(context).push(route);
+    if (_searchRoute == route) _searchRoute = null;
     if (!mounted || folder == null) return;
     await controller.openDirectory(folder);
+  }
+
+  /// The open search page, if any, so "VIEW" can close it.
+  Route<Directory>? _searchRoute;
+
+  /// Closes search when an action from its results leads elsewhere.
+  void _closeSearch() {
+    final route = _searchRoute;
+    if (route != null && route.isActive) Navigator.of(context).removeRoute(route);
+    _searchRoute = null;
   }
 
   /// Shows the details sheet of [path].
@@ -614,10 +625,11 @@ class FileExplorerPageState extends State<FileExplorerPage> {
       context,
       l10n.itemsMovedTo(count, p.basename(destination)),
       actionLabel: l10n.view.toUpperCase(),
-      onAction:
-          () => controller.openDirectory(
-            AppFileSystem.instance.directory(destination),
-          ),
+      onAction: () {
+        // From search, VIEW leaves it for the destination folder.
+        _closeSearch();
+        controller.openDirectory(AppFileSystem.instance.directory(destination));
+      },
     );
   }
 

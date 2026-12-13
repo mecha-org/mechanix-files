@@ -364,6 +364,30 @@ abstract class AppLocalizations {
   /// **'Image file is empty'**
   String get imageFileEmpty;
 
+  /// No description provided for @searchInDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in document'**
+  String get searchInDocument;
+
+  /// No description provided for @noMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get noMatches;
+
+  /// No description provided for @pageOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {current} of {total}'**
+  String pageOfTotal(int current, int total);
+
+  /// No description provided for @matchOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String matchOfTotal(int current, int total);
+
   /// No description provided for @savedAs.
   ///
   /// In en, this message translates to:
@@ -687,6 +711,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter password'**
   String get enterPassword;
+
+  /// No description provided for @incorrectPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect password. Try again.'**
+  String get incorrectPassword;
 
   /// No description provided for @passwordError.
   ///

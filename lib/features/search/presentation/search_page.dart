@@ -10,6 +10,7 @@ import 'package:mechanix_files/features/files_explorer/controllers/file_manager_
 import 'package:mechanix_files/features/files_explorer/presentation/commons.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/list_view.dart';
+import 'package:mechanix_files/features/files_explorer/presentation/single_select_action_menu.dart';
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
 import 'package:mechanix_files/features/search/data/search_filter.dart';
 import 'package:mechanix_files/features/search/data/search_history_repository.dart';
@@ -100,6 +101,8 @@ class _SearchPageState extends State<SearchPage> {
   void initState() {
     super.initState();
     _text.addListener(_onTextChanged);
+    // The folder changed (rename, move, trash…): search its new contents.
+    widget.controller.paginatedEntities.addListener(_runQuery);
     _history.load().then((list) {
       if (mounted) setState(() => _recent = list);
     });
@@ -109,6 +112,7 @@ class _SearchPageState extends State<SearchPage> {
   void dispose() {
     _debounce?.cancel();
     _text.removeListener(_onTextChanged);
+    widget.controller.paginatedEntities.removeListener(_runQuery);
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -600,8 +604,22 @@ class _SearchPageState extends State<SearchPage> {
         itemCount: _results.length,
         itemBuilder: (context, index) {
           final entity = _results[index];
+          final explorer = widget.explorerState;
 
-          return MechanixListTile(
+          // Same long-press menu as the folder. Search stays open and its
+          // results update when the folder changes.
+          void showActions() {
+            if (explorer == null || !explorer.mounted) return;
+            _focus.unfocus();
+            showSingleSelectActionsSheet(
+              context,
+              path: entity.path,
+              controller: widget.controller,
+              state: explorer,
+            );
+          }
+
+          final tile = MechanixListTile(
             key: ValueKey('search_result_${entity.path}'),
             minHeight: 64,
             gap: 16,
@@ -621,6 +639,12 @@ class _SearchPageState extends State<SearchPage> {
               entity.statSync().modified,
             ),
             onTap: () => _openResult(entity),
+            onLongPress: explorer == null ? null : showActions,
+          );
+
+          return GestureDetector(
+            onSecondaryTap: explorer == null ? null : showActions,
+            child: tile,
           );
         },
       ),

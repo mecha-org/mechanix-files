@@ -144,6 +144,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get imageFileEmpty => 'Image file is empty';
 
   @override
+  String get searchInDocument => 'Search in document';
+
+  @override
+  String get noMatches => 'No matches';
+
+  @override
+  String pageOfTotal(int current, int total) {
+    return 'Page $current of $total';
+  }
+
+  @override
+  String matchOfTotal(int current, int total) {
+    return '$current of $total';
+  }
+
+  @override
   String savedAs(String name) {
     return 'Saved as $name';
   }
@@ -400,6 +416,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get enterPassword => 'Enter password';
+
+  @override
+  String get incorrectPassword => 'Incorrect password. Try again.';
 
   @override
   String get passwordError => 'Password can not be empty';

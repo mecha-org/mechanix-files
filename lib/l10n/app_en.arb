@@ -44,6 +44,30 @@
   "imageEditFailed": "Couldn't save the edited image",
   "cantShowImage": "Can't show this image",
   "imageFileEmpty": "Image file is empty",
+  "searchInDocument": "Search in document",
+  "noMatches": "No matches",
+  "pageOfTotal": "Page {current} of {total}",
+  "@pageOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "matchOfTotal": "{current} of {total}",
+  "@matchOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "savedAs": "Saved as {name}",
   "@savedAs": {
     "placeholders": {
@@ -228,9 +252,8 @@
     }
   },
   "openTrash": "Open trash",
-  "enterPdfPassword" : "Enter PDF password",
   "enterPassword" : "Enter password",
-  "passwordError" : "Password can not be empty",
+  "incorrectPassword": "Incorrect password. Try again.",
   "fileLoadError" : "Failed to load file",
   "emptyRecentFolderMessage" : "No recent files",
   "unsupportedFileTypeErrorMessage" : "Unsupported file type",

@@ -42,7 +42,7 @@ Future<String?> nameErrorIn(
 }
 
 /// Bottom sheet asking for a file or folder name, used for "New folder" and
-/// "Rename".
+/// "Rename"; with [obscureText], also for a PDF password.
 Future<String?> showNameSheet(
   BuildContext context, {
   required String title,
@@ -54,6 +54,9 @@ Future<String?> showNameSheet(
   bool selectBaseName = false,
   ValueChanged<String>? onChanged,
   Key? fieldKey,
+  bool obscureText = false,
+  bool trimInput = true,
+  String? hintText,
 }) {
   return MechanixBottomSheet.showModal<String>(
     context: context,
@@ -71,6 +74,9 @@ Future<String?> showNameSheet(
           selectBaseName: selectBaseName,
           onChanged: onChanged,
           fieldKey: fieldKey,
+          obscureText: obscureText,
+          trimInput: trimInput,
+          hintText: hintText,
         ),
   );
 }
@@ -88,6 +94,14 @@ class NameSheet extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final Key? fieldKey;
 
+  /// Hides the text, with an eye button to show it (passwords).
+  final bool obscureText;
+
+  /// Trims spaces from both ends before checking and saving; off for
+  /// passwords.
+  final bool trimInput;
+  final String? hintText;
+
   const NameSheet({
     super.key,
     required this.title,
@@ -99,6 +113,9 @@ class NameSheet extends StatefulWidget {
     this.selectBaseName = false,
     this.onChanged,
     this.fieldKey,
+    this.obscureText = false,
+    this.trimInput = true,
+    this.hintText,
   });
 
   @override
@@ -112,6 +129,11 @@ class _NameSheetState extends State<NameSheet> {
   String? _error;
   String? _errorFor;
   bool _saving = false;
+
+  /// Whether the text is hidden right now (see [NameSheet.obscureText]).
+  late bool _hidden = widget.obscureText;
+
+  String _value(String text) => widget.trimInput ? text.trim() : text;
 
   @override
   void initState() {
@@ -133,7 +155,7 @@ class _NameSheetState extends State<NameSheet> {
   }
 
   Future<void> _save() async {
-    final name = _controller.text.trim();
+    final name = _value(_controller.text);
     if (name.isEmpty || _saving || widget.validate?.call(name) != null) return;
 
     setState(() => _saving = true);
@@ -176,7 +198,7 @@ class _NameSheetState extends State<NameSheet> {
           child: ValueListenableBuilder<TextEditingValue>(
             valueListenable: _controller,
             builder: (context, value, _) {
-              final name = value.text.trim();
+              final name = _value(value.text);
               final liveError =
                   name.isEmpty ? null : widget.validate?.call(name);
               final canSave = name.isNotEmpty && liveError == null && !_saving;
@@ -206,7 +228,7 @@ class _NameSheetState extends State<NameSheet> {
                       Expanded(
                         child: Text(
                           widget.title,
-                          style: theme.textTheme.headlineSmall?.copyWith(
+                          style: theme.textTheme.titleLarge?.copyWith(
                             color: colorScheme.onSurface,
                           ),
                         ),
@@ -250,9 +272,30 @@ class _NameSheetState extends State<NameSheet> {
                         errorBorder: errorUnderline,
                         focusedErrorBorder: errorUnderline,
                         error: error == null ? null : _ErrorLine(error),
+                        hintText: widget.hintText,
+                        hintStyle: theme.textTheme.titleLarge?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
+                      obscureText: _hidden,
                       suffixIcon:
-                          widget.showClear && value.text.isNotEmpty
+                          widget.obscureText && value.text.isNotEmpty
+                              ? MechanixIconButton.standard(
+                                key: const ValueKey('name_sheet_reveal'),
+                                type: IconButtonType.rounded,
+                                icon: ImageIcon(
+                                  AssetImage(
+                                    _hidden
+                                        ? FileIcons.eye
+                                        : FileIcons.eyeSlash,
+                                  ),
+                                  color: colorScheme.onSurface,
+                                  size: 24,
+                                ),
+                                onPressed:
+                                    () => setState(() => _hidden = !_hidden),
+                              )
+                              : widget.showClear && value.text.isNotEmpty
                               ? MechanixIconButton.standard(
                                 key: const ValueKey('name_sheet_clear'),
                                 type: IconButtonType.rounded,
