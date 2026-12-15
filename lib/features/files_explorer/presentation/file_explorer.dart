@@ -151,10 +151,19 @@ class FileExplorerPageState extends State<FileExplorerPage> {
       await controller.openDirectory(file.parent);
       if (!mounted) return;
 
-      // 3. Open file
+      // 3. Open the file in Files' own preview: Files was chosen to open it,
+      // so it isn't handed on to the type's default app.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        handleFileTap(context, file, initialPath, false, this, controller);
+        handleFileTap(
+          context,
+          file,
+          initialPath,
+          false,
+          this,
+          controller,
+          tryDefaultApp: false,
+        );
       });
     } else {
       await controller.openDirectory(

@@ -57,6 +57,7 @@ const textFileTypes = [
   '.rs',
   '.txt',
   '.sh',
+  '.md',
 ];
 
 const audioFileTypes = ['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.opus'];

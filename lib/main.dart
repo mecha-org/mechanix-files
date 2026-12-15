@@ -122,12 +122,36 @@ class FilesApp extends StatelessWidget {
   }
 }
 
+/// The folder or file to open at start, from `MECHANIX_FILES_OPEN_PATH`: set
+/// at run time (the runner sets it from the first `%U` URI or path on the
+/// command line), else at build time with --dart-define. Empty if it is
+/// neither a `file://` URI nor an absolute path, or doesn't exist.
 String _parseOpenPath() {
   const compileTimeOpenPath = String.fromEnvironment(
     'MECHANIX_FILES_OPEN_PATH',
   );
   final runtimeOpenPath = Platform.environment['MECHANIX_FILES_OPEN_PATH'];
-  return compileTimeOpenPath.isNotEmpty
-      ? compileTimeOpenPath
-      : (runtimeOpenPath ?? '');
+  final value =
+      (runtimeOpenPath != null && runtimeOpenPath.isNotEmpty)
+          ? runtimeOpenPath
+          : compileTimeOpenPath;
+
+  final path = _localPath(value);
+  if (path == null ||
+      AppFileSystem.instance.typeSync(path) == FileSystemEntityType.notFound) {
+    return '';
+  }
+  return path;
+}
+
+/// Local path of a `file://` URI or an absolute path, else null.
+String? _localPath(String arg) {
+  if (arg.startsWith('/')) return arg;
+  final uri = Uri.tryParse(arg);
+  if (uri == null || !uri.isScheme('file')) return null;
+  try {
+    return uri.toFilePath();
+  } on UnsupportedError {
+    return null;
+  }
 }
