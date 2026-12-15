@@ -55,10 +55,14 @@ dependencies:
 
   audioplayers: ^6.0.0
   audioplayers_elinux:
+    # git:
+    #   url: https://github.com/flutter-elinux/flutter-elinux-plugins.git
+    #   path: packages/audioplayers
+    #   ref: main  
     git:
-      url: https://github.com/flutter-elinux/flutter-elinux-plugins.git
+      url: https://github.com/DhanishMecha/flutter-elinux-plugins.git
       path: packages/audioplayers
-      ref: main
+      ref: feat/audioplayers  
   photo_view: ^0.15.0
   image: ^4.8.0
   flutter_svg: ^2.3.0

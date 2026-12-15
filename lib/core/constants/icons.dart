@@ -49,4 +49,10 @@ class FileIcons {
   static const String searchRecent = 'assets/images/search_recent.png';
   static const String crop = 'assets/images/crop.png';
   static const String rotate = 'assets/images/rotate.png';
+  static const String backward = 'assets/images/backward.png';
+  static const String forward = 'assets/images/forward.png';
+  static const String play = 'assets/images/play.png';
+  static const String pause = 'assets/images/pause.png';
+  static const String volume = 'assets/images/volume.png';
+  static const String volumeMute = 'assets/images/volume_mute.png';
 }

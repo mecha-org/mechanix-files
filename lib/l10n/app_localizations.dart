@@ -700,12 +700,6 @@ abstract class AppLocalizations {
   /// **'Open trash'**
   String get openTrash;
 
-  /// No description provided for @enterPdfPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter PDF password'**
-  String get enterPdfPassword;
-
   /// No description provided for @enterPassword.
   ///
   /// In en, this message translates to:
@@ -717,12 +711,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Incorrect password. Try again.'**
   String get incorrectPassword;
-
-  /// No description provided for @passwordError.
-  ///
-  /// In en, this message translates to:
-  /// **'Password can not be empty'**
-  String get passwordError;
 
   /// No description provided for @fileLoadError.
   ///

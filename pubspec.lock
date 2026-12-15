@@ -69,9 +69,9 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/audioplayers"
-      ref: main
-      resolved-ref: "4378785263a0d646dc1dc855f1f7fedfe12a2a77"
-      url: "https://github.com/flutter-elinux/flutter-elinux-plugins.git"
+      ref: "feat/audioplayers"
+      resolved-ref: "242f6da01e8a05e025597c9aa7c735c5ca91e80a"
+      url: "https://github.com/DhanishMecha/flutter-elinux-plugins.git"
     source: git
     version: "0.1.0"
   audioplayers_linux:

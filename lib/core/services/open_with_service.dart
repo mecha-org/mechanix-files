@@ -1,12 +1,14 @@
 import 'dart:io' as io;
 
 import 'package:dbus/dbus.dart';
+import 'package:mechanix_files/core/services/desktop_entry.dart';
+import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/app_logger.dart';
 import 'package:mechanix_files/core/utils/mime_database.dart';
 
 /// How an "Open with" request went.
 enum OpenWithResult {
-  /// The app chooser (or the default app, in the fallback) was opened.
+  /// The app chooser was opened.
   opened,
 
   /// Nothing could open the file.
@@ -27,11 +29,16 @@ class OpenWithService {
   /// Opens [path] with an app the user picks.
   static Future<OpenWithResult> openWith(String path) async {
     if (await _openFileViaPortal(path, ask: true)) return OpenWithResult.opened;
-    if (await _openWithXdgOpen(path)) return OpenWithResult.opened;
     return OpenWithResult.failed;
   }
 
   /// Opens [path] in its default app without asking (used on tap).
+  ///
+  /// A DBusActivatable default gets `org.freedesktop.Application.Open`
+  /// over D-Bus: the session bus starts it if needed, never this app, and
+  /// no chooser appears. Other defaults go through the portal (ask: false).
+  /// False when neither works, so the caller falls back to this app's own
+  /// preview for types it supports.
   static Future<bool> openDefault(String path) async {
     final mimeType = MimeDatabase.instance.mimeTypeFor(path);
     if (mimeType == null) return false;
@@ -39,8 +46,49 @@ class OpenWithService {
     final app = await _defaultAppFor(mimeType);
     if (app == null || app == _selfDesktopId) return false;
 
-    if (await _openFileViaPortal(path, ask: false)) return true;
-    return _openWithXdgOpen(path);
+    if (await _openViaDBusActivation(app, path)) return true;
+    return _openFileViaPortal(path, ask: false);
+  }
+
+  /// Desktop entries read this session, by ID (null: not found).
+  static final Map<String, DesktopEntry?> _entries = {};
+
+  static Future<DesktopEntry?> _entryFor(String id) async {
+    if (_entries.containsKey(id)) return _entries[id];
+    final entry = await findDesktopEntry(
+      AppFileSystem.instance,
+      id,
+      applicationDirs(io.Platform.environment),
+    );
+    _entries[id] = entry;
+    return entry;
+  }
+
+  /// `org.freedesktop.Application.Open([uri], {})` on desktop entry [id]'s
+  /// bus name. False if the entry isn't DBusActivatable (or is hidden) or
+  /// the call fails.
+  static Future<bool> _openViaDBusActivation(String id, String path) async {
+    final entry = await _entryFor(id);
+    if (entry == null || entry.hidden || !entry.dbusActivatable) return false;
+
+    final client = DBusClient.session();
+    try {
+      final app = DBusRemoteObject(
+        client,
+        name: entry.busName,
+        path: DBusObjectPath(entry.objectPath),
+      );
+      await app.callMethod('org.freedesktop.Application', 'Open', [
+        DBusArray.string([Uri.file(path).toString()]),
+        DBusDict.stringVariant({}),
+      ], replySignature: DBusSignature(''));
+      return true;
+    } catch (e) {
+      AppLogger.e('D-Bus Open on ${entry.busName} failed for $path: $e');
+      return false;
+    } finally {
+      await client.close();
+    }
   }
 
   /// The default app's desktop entry for [mimeType] (from mimeapps.list),
@@ -118,16 +166,6 @@ class OpenWithService {
     } finally {
       await file?.close();
       await client.close();
-    }
-  }
-
-  static Future<bool> _openWithXdgOpen(String path) async {
-    try {
-      final result = await io.Process.run('xdg-open', [path]);
-      return result.exitCode == 0;
-    } catch (e) {
-      AppLogger.e('Open with: xdg-open failed for $path: $e');
-      return false;
     }
   }
 }

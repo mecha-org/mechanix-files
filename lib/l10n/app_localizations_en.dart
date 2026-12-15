@@ -412,16 +412,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openTrash => 'Open trash';
 
   @override
-  String get enterPdfPassword => 'Enter PDF password';
-
-  @override
   String get enterPassword => 'Enter password';
 
   @override
   String get incorrectPassword => 'Incorrect password. Try again.';
-
-  @override
-  String get passwordError => 'Password can not be empty';
 
   @override
   String get fileLoadError => 'Failed to load file';
