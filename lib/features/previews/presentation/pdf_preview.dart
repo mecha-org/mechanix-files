@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:mechanix_files/core/constants/icons.dart';
 import 'package:mechanix_files/core/constants/path_constants.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/name_sheet.dart';
+import 'package:mechanix_files/features/previews/presentation/document_viewer_bars.dart';
 import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
 import 'package:mechanix_files/features/search/presentation/search_widgets.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:widgets/widgets.dart';
 
 /// PDF viewer. Tapping the page shows or hides the bars: the top bar (back,
 /// name, Copy, Info) and a bottom bar with search, "Page N of M" and
@@ -214,7 +213,16 @@ class _PdfPreviewState extends State<PdfPreview> {
             !barsVisible
                 ? null
                 : _searching
-                ? _buildSearchAppBar(context)
+                ? buildDocumentSearchAppBar(
+                  context: context,
+                  keyPrefix: 'pdf',
+                  controller: _searchText,
+                  focusNode: _searchFocus,
+                  onBack: _stopSearch,
+                  onClear: _clearSearch,
+                  onChanged: _onSearchTextChanged,
+                  onSubmitted: () => _step(_searcher.goToNextMatch),
+                )
                 : buildPreviewAppBar(
                   context: context,
                   path: widget.filePath,
@@ -257,67 +265,10 @@ class _PdfPreviewState extends State<PdfPreview> {
     );
   }
 
-  /// Back (closes search), the search field and X.
-  PreferredSizeWidget _buildSearchAppBar(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return MechanixAppBar.small(
-      automaticallyImplyLeading: false,
-      backgroundColor: colorScheme.surfaceContainer,
-      leading: MechanixIconButton.standard(
-        key: const ValueKey('pdf_search_back'),
-        icon: ImageIcon(
-          const AssetImage(FileIcons.back),
-          color: colorScheme.onSurface,
-        ),
-        onPressed: _stopSearch,
-      ),
-      title: TextField(
-        key: const ValueKey('pdf_search_field'),
-        controller: _searchText,
-        focusNode: _searchFocus,
-        textInputAction: TextInputAction.search,
-        cursorColor: colorScheme.primary,
-        style: theme.textTheme.titleMedium?.copyWith(
-          color: colorScheme.onSurface,
-        ),
-        contextMenuBuilder: MechanixTextFieldContextMenu.builder,
-        decoration: searchFieldDecoration(
-          context,
-          hintText: l10n.searchInDocument,
-        ),
-        onChanged: _onSearchTextChanged,
-        // Enter steps to the next match.
-        onSubmitted: (_) {
-          _step(_searcher.goToNextMatch);
-          _searchFocus.requestFocus();
-        },
-      ),
-      actions: [
-        MechanixIconButton.standard(
-          key: const ValueKey('pdf_search_clear'),
-          type: IconButtonType.rounded,
-          icon: ImageIcon(
-            const AssetImage(FileIcons.close),
-            color: colorScheme.onSurface,
-          ),
-          onPressed: _clearSearch,
-        ),
-      ],
-    );
-  }
-
   /// Viewing: search, "Page N of M", previous/next page.
   /// Searching: "N of M" (or "No matches"), previous/next match.
   Widget _buildBottomBar(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final labelStyle = theme.textTheme.bodyLarge?.copyWith(
-      color: colorScheme.onSecondaryContainer,
-    );
 
     final String label;
     final VoidCallback? onPrevious;
@@ -349,61 +300,13 @@ class _PdfPreviewState extends State<PdfPreview> {
           _pageNumber < _pageCount ? () => _goToPage(_pageNumber + 1) : null;
     }
 
-    Widget arrow({required bool up, required VoidCallback? onPressed}) {
-      final color =
-          onPressed == null
-              ? colorScheme.onSurface.withValues(alpha: 0.38)
-              : colorScheme.onSurface;
-      return MechanixIconButton.standard(
-        key: ValueKey(up ? 'pdf_previous' : 'pdf_next'),
-        type: IconButtonType.rounded,
-        icon: RotatedBox(
-          quarterTurns: up ? 2 : 0,
-          child: ImageIcon(const AssetImage(FileIcons.arrowDown), color: color),
-        ),
-        onPressed: onPressed,
-      );
-    }
-
-    return Container(
-      color: colorScheme.surfaceContainer,
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: kToolbarHeight,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              children: [
-                if (!_searching)
-                  MechanixIconButton.standard(
-                    key: const ValueKey('pdf_search'),
-                    type: IconButtonType.rounded,
-                    icon: ImageIcon(
-                      const AssetImage(FileIcons.search),
-                      color: colorScheme.onSurface,
-                    ),
-                    onPressed: _startSearch,
-                  )
-                else
-                  const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    key: const ValueKey('pdf_bottom_label'),
-                    textAlign: _searching ? TextAlign.start : TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: labelStyle,
-                  ),
-                ),
-                arrow(up: true, onPressed: onPrevious),
-                arrow(up: false, onPressed: onNext),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return DocumentBottomBar(
+      keyPrefix: 'pdf',
+      searching: _searching,
+      label: label,
+      onSearch: _startSearch,
+      onPrevious: onPrevious,
+      onNext: onNext,
     );
   }
 }

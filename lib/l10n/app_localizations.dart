@@ -364,6 +364,12 @@ abstract class AppLocalizations {
   /// **'Can\'t play this video'**
   String get cantPlayVideo;
 
+  /// No description provided for @cantOpenDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t open this document'**
+  String get cantOpenDocument;
+
   /// No description provided for @imageFileEmpty.
   ///
   /// In en, this message translates to:

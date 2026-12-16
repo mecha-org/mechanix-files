@@ -68,7 +68,7 @@ dependencies:
   flutter_svg: ^2.3.0
   pdfrx: ^2.4.7
   flutter_code_editor: ^0.3.5
-  docx_viewer: ^1.0.1
+  docx_file_viewer: ^1.1.0
   show_fps: ^1.1.0
   dbus: ^0.7.14
   widgets:
