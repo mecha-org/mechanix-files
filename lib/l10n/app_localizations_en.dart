@@ -141,6 +141,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cantShowImage => 'Can\'t show this image';
 
   @override
+  String get cantPlayVideo => 'Can\'t play this video';
+
+  @override
   String get imageFileEmpty => 'Image file is empty';
 
   @override

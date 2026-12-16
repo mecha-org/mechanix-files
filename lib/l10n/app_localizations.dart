@@ -358,6 +358,12 @@ abstract class AppLocalizations {
   /// **'Can\'t show this image'**
   String get cantShowImage;
 
+  /// No description provided for @cantPlayVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t play this video'**
+  String get cantPlayVideo;
+
   /// No description provided for @imageFileEmpty.
   ///
   /// In en, this message translates to:

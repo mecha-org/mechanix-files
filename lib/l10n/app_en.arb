@@ -43,6 +43,7 @@
   "discard": "Discard",
   "imageEditFailed": "Couldn't save the edited image",
   "cantShowImage": "Can't show this image",
+  "cantPlayVideo": "Can't play this video",
   "imageFileEmpty": "Image file is empty",
   "searchInDocument": "Search in document",
   "noMatches": "No matches",

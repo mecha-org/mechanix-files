@@ -7,12 +7,11 @@ import 'package:mechanix_files/core/constants/icons.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/previews/data/audio_artwork.dart';
+import 'package:mechanix_files/features/previews/presentation/media_controls.dart';
 import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
-import 'package:widgets/widgets.dart';
 
-/// Audio player over the artwork (or a music note). Starts playing on open
-/// with the top bar, back 10 s / play-pause / forward 10 s, and the progress
-/// slider with time and mute shown; a tap hides or shows them.
+/// Audio player over the artwork (or a music note). Starts playing with the
+/// top bar and controls shown; a tap toggles them.
 class AudioPreview extends StatefulWidget {
   final String filePath;
   final FileExplorerPageState? state;
@@ -28,9 +27,8 @@ class _AudioPreviewState extends State<AudioPreview> {
 
   final AudioPlayer _player = AudioPlayer();
 
-  /// Playback position and, while dragging the slider, where it is before
-  /// seeking. Notifiers, not state: they change several times a second, and
-  /// only the progress bar listens, so the rest of the screen isn't rebuilt.
+  /// Position and drag position: notifiers, so only the progress bar
+  /// rebuilds.
   final _position = ValueNotifier<Duration>(Duration.zero);
   final _dragPosition = ValueNotifier<Duration?>(null);
   late final _progress = Listenable.merge([_position, _dragPosition]);
@@ -38,15 +36,13 @@ class _AudioPreviewState extends State<AudioPreview> {
   Duration _duration = Duration.zero;
   PlayerState _playerState = PlayerState.stopped;
 
-  /// App bar and controls: shown at first, toggled by a tap.
+  /// App bar and controls, toggled by a tap.
   bool _showControls = true;
   bool _isMuted = false;
   bool _hasError = false;
   Uint8List? _artwork;
 
-  /// Where a seek is going while it runs. Position events still report the
-  /// old place until it lands, so they're ignored meanwhile and the next
-  /// ±10 s counts from here.
+  /// Target of the running seek; position events are ignored until it lands.
   Duration? _seekTarget;
   Timer? _seekTimeout;
 
@@ -65,9 +61,7 @@ class _AudioPreviewState extends State<AudioPreview> {
   }
 
   Future<void> _initAudio() async {
-    // The default updater polls the position every frame, keeping the
-    // engine drawing at 60 fps while playing; 4 updates a second are enough
-    // for a seconds counter and the slider.
+    // Default updater polls every frame (60 fps); 4×/s is enough.
     _player.positionUpdater = TimerPositionUpdater(
       getPosition: _player.getCurrentPosition,
       interval: const Duration(milliseconds: 250),
@@ -89,7 +83,7 @@ class _AudioPreviewState extends State<AudioPreview> {
     try {
       await _player.setSource(DeviceFileSource(widget.filePath));
       await _player.resume();
-      // Some backends send no duration event until later.
+      // Some backends send the duration late.
       await _knownDuration();
     } catch (_) {
       if (mounted) setState(() => _hasError = true);
@@ -122,7 +116,7 @@ class _AudioPreviewState extends State<AudioPreview> {
       await _player.pause();
     } else if (_playerState == PlayerState.completed ||
         _playerState == PlayerState.stopped) {
-      // Finished: start again from the beginning.
+      // Finished: restart.
       await _player.seek(Duration.zero);
       await _player.resume();
     } else {
@@ -130,8 +124,7 @@ class _AudioPreviewState extends State<AudioPreview> {
     }
   }
 
-  /// The track length; asks the player if no duration event came yet
-  /// (some backends only send it after playback starts).
+  /// Track length; asks the player if no duration event came yet.
   Future<Duration> _knownDuration() async {
     if (_duration > Duration.zero) return _duration;
     final duration = await _player.getDuration();
@@ -148,13 +141,12 @@ class _AudioPreviewState extends State<AudioPreview> {
     await _seekTo(from + delta);
   }
 
-  /// Seeks to [target] (kept within the track) and shows it right away.
+  /// Seeks to [target] (clamped) and shows it at once.
   Future<void> _seekTo(Duration target) async {
     if (_hasError) return;
-    // Show the target at once, before any await, so the slider and time
-    // don't flick back to the old position (e.g. right after a drag).
+    // Show it before any await, so the slider doesn't jump back.
     _showSeekTarget(_clampToTrack(target, _duration));
-    // A previous seek's timeout mustn't end this one while it waits below.
+    // Stop an earlier seek's timeout ending this one.
     _seekTimeout?.cancel();
 
     final duration = await _knownDuration();
@@ -162,8 +154,7 @@ class _AudioPreviewState extends State<AudioPreview> {
     if (!mounted) return;
     if (target != _seekTarget) _showSeekTarget(target);
 
-    // In case the backend never reports the seek as done; started only now
-    // so it times the seek itself, not the wait for the duration.
+    // In case the seek is never reported done; times the seek only.
     _seekTimeout?.cancel();
     _seekTimeout = Timer(const Duration(seconds: 1), _seekDone);
 
@@ -174,14 +165,13 @@ class _AudioPreviewState extends State<AudioPreview> {
     }
   }
 
-  /// Shows [target] as the position; position events are ignored until the
-  /// seek is done.
+  /// Shows [target]; position events are ignored until the seek is done.
   void _showSeekTarget(Duration target) {
     _seekTarget = target;
     _position.value = target;
   }
 
-  /// [target] kept within 0 and [duration] (if known).
+  /// [target] clamped to 0…[duration] (if known).
   static Duration _clampToTrack(Duration target, Duration duration) {
     if (target < Duration.zero) return Duration.zero;
     if (duration > Duration.zero && target > duration) return duration;
@@ -202,7 +192,7 @@ class _AudioPreviewState extends State<AudioPreview> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    // Always shown when the file can't play, so Back is reachable.
+    // Keep them on error, for Back.
     final controlsVisible = _showControls || _hasError;
     final artwork = _artwork;
 
@@ -230,9 +220,8 @@ class _AudioPreviewState extends State<AudioPreview> {
                 artwork,
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
-                // Decode at about the screen size, not the stored cover size
-                // (often 1000–3000 px). The longer side, as `cover` scales
-                // the picture to fill the screen; never upscaled.
+                // Decode at screen size, not the stored size (often
+                // 1000–3000 px); never upscaled.
                 cacheWidth: _artworkDecodeSize(context),
                 errorBuilder:
                     (context, error, stack) => _musicNote(colorScheme),
@@ -245,13 +234,14 @@ class _AudioPreviewState extends State<AudioPreview> {
               opacity: controlsVisible ? 1 : 0,
               duration: const Duration(milliseconds: 200),
               child: ColoredBox(
-                color: colorScheme.scrim.withValues(alpha: 0.84),
+                color: colorScheme.scrim.withValues(alpha: mediaScrimAlpha),
               ),
             ),
 
             if (controlsVisible) ...[
               Center(
-                child: _Controls(
+                child: MediaTransportControls(
+                  keyPrefix: 'audio',
                   isPlaying: _isPlaying,
                   onBack: () => _skipBy(-_skip),
                   onPlayPause: _togglePlay,
@@ -260,13 +250,13 @@ class _AudioPreviewState extends State<AudioPreview> {
               ),
               Align(
                 alignment: Alignment.bottomCenter,
-                // Own layer: its frequent repaints don't redraw the artwork
-                // and scrim behind it.
+                // Own layer: repaints don't redraw the artwork.
                 child: RepaintBoundary(
                   child: ListenableBuilder(
                     listenable: _progress,
                     builder:
-                        (context, _) => _ProgressBar(
+                        (context, _) => MediaProgressBar(
+                          keyPrefix: 'audio',
                           position: _dragPosition.value ?? _position.value,
                           duration: _duration,
                           isMuted: _isMuted,
@@ -287,8 +277,7 @@ class _AudioPreviewState extends State<AudioPreview> {
     );
   }
 
-  /// The screen's longer side in physical pixels: the width to decode the
-  /// artwork at.
+  /// Screen's longer side in physical pixels.
   static int _artworkDecodeSize(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final ratio = MediaQuery.devicePixelRatioOf(context);
@@ -302,161 +291,4 @@ class _AudioPreviewState extends State<AudioPreview> {
       color: colorScheme.onSurface,
     ),
   );
-}
-
-/// Back 10 s, play/pause and forward 10 s.
-class _Controls extends StatelessWidget {
-  final bool isPlaying;
-  final VoidCallback onBack;
-  final VoidCallback onPlayPause;
-  final VoidCallback onForward;
-
-  const _Controls({
-    required this.isPlaying,
-    required this.onBack,
-    required this.onPlayPause,
-    required this.onForward,
-  });
-
-  static const double _iconSize = 24;
-  static const double _gap = 40;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onPrimary;
-
-    Widget icon(String asset) =>
-        ImageIcon(AssetImage(asset), size: _iconSize, color: color);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        MechanixIconButton.standard(
-          key: const ValueKey('audio_back_10'),
-          type: IconButtonType.rounded,
-          icon: icon(FileIcons.backward),
-          onPressed: onBack,
-        ),
-        const SizedBox(width: _gap),
-        MechanixIconButton.standard(
-          key: const ValueKey('audio_play_pause'),
-          type: IconButtonType.rounded,
-          icon: icon(isPlaying ? FileIcons.pause : FileIcons.play),
-          onPressed: onPlayPause,
-        ),
-        const SizedBox(width: _gap),
-        MechanixIconButton.standard(
-          key: const ValueKey('audio_forward_10'),
-          type: IconButtonType.rounded,
-          icon: icon(FileIcons.forward),
-          onPressed: onForward,
-        ),
-      ],
-    );
-  }
-}
-
-/// Progress slider (drag or tap to seek), then "0:42 / 1:58" and mute.
-class _ProgressBar extends StatelessWidget {
-  final Duration position;
-  final Duration duration;
-  final bool isMuted;
-
-  /// While dragging, the position under the finger.
-  final ValueChanged<Duration> onDrag;
-
-  /// Where a drag or tap ended.
-  final ValueChanged<Duration> onSeek;
-  final VoidCallback onToggleMute;
-
-  const _ProgressBar({
-    required this.position,
-    required this.duration,
-    required this.isMuted,
-    required this.onDrag,
-    required this.onSeek,
-    required this.onToggleMute,
-  });
-
-  static const double _muteIconSize = 20;
-
-  static String _format(Duration d) {
-    final minutes = d.inMinutes;
-    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    if (d.inHours > 0) {
-      final m = minutes.remainder(60).toString().padLeft(2, '0');
-      return '${d.inHours}:$m:$seconds';
-    }
-    return '$minutes:$seconds';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final totalMs = duration.inMilliseconds.toDouble();
-    final canSeek = totalMs > 0;
-
-    Duration at(double ms) => Duration(milliseconds: ms.round());
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 12, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: MechanixSlider(
-                key: const ValueKey('audio_progress'),
-                size: MechanixSliderSize.xSmall,
-                showValueLabel: false,
-                min: 0,
-                // Disabled until the length is known (max must exceed min).
-                max: canSeek ? totalMs : 1,
-                value:
-                    canSeek
-                        ? position.inMilliseconds
-                            .toDouble()
-                            .clamp(0.0, totalMs)
-                            .toDouble()
-                        : 0,
-                onChanged: canSeek ? (ms) => onDrag(at(ms)) : null,
-                onChangeEnd: canSeek ? (ms) => onSeek(at(ms)) : null,
-              ),
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${_format(position)} / ${_format(duration)}',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: colorScheme.onSecondaryContainer,
-                    ),
-                  ),
-                ),
-                // xSmall keeps the row as tall as the slider, so the time
-                // sits close under the bar as in the design.
-                MechanixIconButton.standard(
-                  key: const ValueKey('audio_mute'),
-                  type: IconButtonType.rounded,
-                  size: IconButtonSize.xSmall,
-                  icon: ImageIcon(
-                    AssetImage(
-                      isMuted ? FileIcons.volumeMute : FileIcons.volume,
-                    ),
-                    size: _muteIconSize,
-                    color: colorScheme.onSurface,
-                  ),
-                  onPressed: onToggleMute,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
