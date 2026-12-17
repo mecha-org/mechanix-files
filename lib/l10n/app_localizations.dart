@@ -424,12 +424,6 @@ abstract class AppLocalizations {
   /// **'This file can\'t be edited here'**
   String get cantEditFile;
 
-  /// No description provided for @fileTooLargeToShow.
-  ///
-  /// In en, this message translates to:
-  /// **'This file is too large to show'**
-  String get fileTooLargeToShow;
-
   /// No description provided for @savedAs.
   ///
   /// In en, this message translates to:

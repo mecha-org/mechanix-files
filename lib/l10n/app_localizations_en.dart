@@ -180,9 +180,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cantEditFile => 'This file can\'t be edited here';
 
   @override
-  String get fileTooLargeToShow => 'This file is too large to show';
-
-  @override
   String savedAs(String name) {
     return 'Saved as $name';
   }

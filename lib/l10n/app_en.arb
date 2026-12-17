@@ -84,7 +84,6 @@
   "fileSaved": "Saved",
   "fileSaveFailed": "Couldn't save the file",
   "cantEditFile": "This file can't be edited here",
-  "fileTooLargeToShow": "This file is too large to show",
   "savedAs": "Saved as {name}",
   "@savedAs": {
     "placeholders": {
