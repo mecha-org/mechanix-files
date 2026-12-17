@@ -70,6 +70,21 @@
       }
     }
   },
+  "lineColumn": "Ln {line}, Col {column}",
+  "@lineColumn": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "column": {
+        "type": "int"
+      }
+    }
+  },
+  "fileSaved": "Saved",
+  "fileSaveFailed": "Couldn't save the file",
+  "cantEditFile": "This file can't be edited here",
+  "fileTooLargeToShow": "This file is too large to show",
   "savedAs": "Saved as {name}",
   "@savedAs": {
     "placeholders": {
@@ -453,6 +468,70 @@
   "@otherFileType": {
     "placeholders": {
       "type": {
+        "type": "String"
+      }
+    }
+  },
+  "extractNamed": "Extract {name}",
+  "@extractNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "extractTo": "Extract to",
+  "extractToEllipsis": "Extract to…",
+  "extractHere": "Extract here",
+  "extractingNamed": "Extracting {name} · {percent}%",
+  "@extractingNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsExtracted": "{count, plural, =1{1 item extracted} other{{count} items extracted}}",
+  "@itemsExtracted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "extractedTo": "Extracted to {folder}",
+  "@extractedTo": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "extractFailed": "Couldn't extract {name}",
+  "@extractFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "zipPasswordProtected": "{name} is password-protected",
+  "@zipPasswordProtected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "extractCancelled": "Extraction cancelled",
+  "extractInProgress": "Wait for the current extraction to finish",
+  "zipEmpty": "{name} is empty",
+  "@zipEmpty": {
+    "placeholders": {
+      "name": {
         "type": "String"
       }
     }

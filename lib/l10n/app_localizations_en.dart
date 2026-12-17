@@ -166,6 +166,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lineColumn(int line, int column) {
+    return 'Ln $line, Col $column';
+  }
+
+  @override
+  String get fileSaved => 'Saved';
+
+  @override
+  String get fileSaveFailed => 'Couldn\'t save the file';
+
+  @override
+  String get cantEditFile => 'This file can\'t be edited here';
+
+  @override
+  String get fileTooLargeToShow => 'This file is too large to show';
+
+  @override
   String savedAs(String name) {
     return 'Saved as $name';
   }
@@ -646,5 +663,61 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String otherFileType(String type) {
     return '$type file';
+  }
+
+  @override
+  String extractNamed(String name) {
+    return 'Extract $name';
+  }
+
+  @override
+  String get extractTo => 'Extract to';
+
+  @override
+  String get extractToEllipsis => 'Extract to…';
+
+  @override
+  String get extractHere => 'Extract here';
+
+  @override
+  String extractingNamed(String name, int percent) {
+    return 'Extracting $name · $percent%';
+  }
+
+  @override
+  String itemsExtracted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items extracted',
+      one: '1 item extracted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String extractedTo(String folder) {
+    return 'Extracted to $folder';
+  }
+
+  @override
+  String extractFailed(String name) {
+    return 'Couldn\'t extract $name';
+  }
+
+  @override
+  String zipPasswordProtected(String name) {
+    return '$name is password-protected';
+  }
+
+  @override
+  String get extractCancelled => 'Extraction cancelled';
+
+  @override
+  String get extractInProgress => 'Wait for the current extraction to finish';
+
+  @override
+  String zipEmpty(String name) {
+    return '$name is empty';
   }
 }

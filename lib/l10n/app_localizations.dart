@@ -400,6 +400,36 @@ abstract class AppLocalizations {
   /// **'{current} of {total}'**
   String matchOfTotal(int current, int total);
 
+  /// No description provided for @lineColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Ln {line}, Col {column}'**
+  String lineColumn(int line, int column);
+
+  /// No description provided for @fileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get fileSaved;
+
+  /// No description provided for @fileSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the file'**
+  String get fileSaveFailed;
+
+  /// No description provided for @cantEditFile.
+  ///
+  /// In en, this message translates to:
+  /// **'This file can\'t be edited here'**
+  String get cantEditFile;
+
+  /// No description provided for @fileTooLargeToShow.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is too large to show'**
+  String get fileTooLargeToShow;
+
   /// No description provided for @savedAs.
   ///
   /// In en, this message translates to:
@@ -1029,6 +1059,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{type} file'**
   String otherFileType(String type);
+
+  /// No description provided for @extractNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract {name}'**
+  String extractNamed(String name);
+
+  /// No description provided for @extractTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract to'**
+  String get extractTo;
+
+  /// No description provided for @extractToEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract to…'**
+  String get extractToEllipsis;
+
+  /// No description provided for @extractHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract here'**
+  String get extractHere;
+
+  /// No description provided for @extractingNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting {name} · {percent}%'**
+  String extractingNamed(String name, int percent);
+
+  /// No description provided for @itemsExtracted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item extracted} other{{count} items extracted}}'**
+  String itemsExtracted(int count);
+
+  /// No description provided for @extractedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted to {folder}'**
+  String extractedTo(String folder);
+
+  /// No description provided for @extractFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t extract {name}'**
+  String extractFailed(String name);
+
+  /// No description provided for @zipPasswordProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is password-protected'**
+  String zipPasswordProtected(String name);
+
+  /// No description provided for @extractCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Extraction cancelled'**
+  String get extractCancelled;
+
+  /// No description provided for @extractInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the current extraction to finish'**
+  String get extractInProgress;
+
+  /// No description provided for @zipEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is empty'**
+  String zipEmpty(String name);
 }
 
 class _AppLocalizationsDelegate

@@ -4,8 +4,7 @@ import 'package:mechanix_files/features/search/presentation/search_widgets.dart'
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:widgets/widgets.dart';
 
-/// Search app bar of the PDF/DOCX previews: back, field, X.
-/// Keys: `<keyPrefix>_search_back`, `_search_field`, `_search_clear`.
+/// Search app bar for document previews.
 PreferredSizeWidget buildDocumentSearchAppBar({
   required BuildContext context,
   required String keyPrefix,
@@ -66,9 +65,7 @@ PreferredSizeWidget buildDocumentSearchAppBar({
   );
 }
 
-/// Bottom bar of the PDF/DOCX previews: search, a label and
-/// previous/next. Keys: `<keyPrefix>_search`, `_bottom_label`,
-/// `_previous`, `_next`.
+/// Bottom bar for document previews: search, label, previous/next.
 class DocumentBottomBar extends StatelessWidget {
   final String keyPrefix;
   final bool searching;
@@ -77,6 +74,9 @@ class DocumentBottomBar extends StatelessWidget {
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
   final bool showArrows;
+
+  /// Extra buttons after the arrows.
+  final List<Widget> actions;
 
   const DocumentBottomBar({
     super.key,
@@ -87,6 +87,7 @@ class DocumentBottomBar extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     this.showArrows = true,
+    this.actions = const [],
   });
 
   @override
@@ -148,6 +149,7 @@ class DocumentBottomBar extends StatelessWidget {
                   arrow(up: true, onPressed: onPrevious),
                   arrow(up: false, onPressed: onNext),
                 ],
+                ...actions,
               ],
             ),
           ),
