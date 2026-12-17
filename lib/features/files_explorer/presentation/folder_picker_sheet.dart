@@ -15,12 +15,28 @@ import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:widgets/widgets.dart';
 
+/// Custom bottom-bar content, e.g. the zip being extracted.
+class FolderPickerSummary {
+  final String icon;
+  final String title;
+  final Future<String> subtitle;
+
+  const FolderPickerSummary({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+}
+
 /// Full-height sheet for choosing where to put [items] (e.g. "Move to").
+/// [allowItemsFolder] allows picking the items' own folder.
 Future<String?> showFolderPickerSheet(
   BuildContext context, {
   required String title,
   required List<String> items,
   bool showHiddenFiles = false,
+  FolderPickerSummary? summary,
+  bool allowItemsFolder = false,
 }) {
   return MechanixBottomSheet.showModal<String>(
     context: context,
@@ -32,6 +48,8 @@ Future<String?> showFolderPickerSheet(
             title: title,
             items: items,
             showHiddenFiles: showHiddenFiles,
+            summary: summary,
+            allowItemsFolder: allowItemsFolder,
           ),
         ),
   );
@@ -41,12 +59,16 @@ class FolderPickerSheet extends StatefulWidget {
   final String title;
   final List<String> items;
   final bool showHiddenFiles;
+  final FolderPickerSummary? summary;
+  final bool allowItemsFolder;
 
   const FolderPickerSheet({
     super.key,
     required this.title,
     required this.items,
     this.showHiddenFiles = false,
+    this.summary,
+    this.allowItemsFolder = false,
   });
 
   @override
@@ -233,6 +255,7 @@ class _FolderPickerSheetState extends State<FolderPickerSheet> {
   bool get _canMoveHere {
     final dir = _dir;
     if (dir == null || _isMovedFolder(dir)) return false;
+    if (widget.allowItemsFolder) return true;
     // Already there.
     return !widget.items.every((item) => p.dirname(item) == dir);
   }
@@ -453,10 +476,14 @@ class _FolderPickerSheetState extends State<FolderPickerSheet> {
               top: false,
               child: Row(
                 children: [
-                  const _IconTile(icon: FileIcons.duplicate),
+                  _IconTile(
+                    icon: widget.summary?.icon ?? FileIcons.duplicate,
+                  ),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: Column(
+                    child: widget.summary != null
+                        ? _SummaryText(summary: widget.summary!)
+                        : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -599,5 +626,47 @@ class _IconTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return ImageIcon(AssetImage(icon), size: 24, color: colorScheme.onSurface);
+  }
+}
+
+/// Bottom-bar text for a [FolderPickerSummary].
+class _SummaryText extends StatelessWidget {
+  final FolderPickerSummary summary;
+
+  const _SummaryText({required this.summary});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          summary.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: colorScheme.onSurface,
+          ),
+        ),
+        FutureBuilder<String>(
+          future: summary.subtitle,
+          builder:
+              (context, subtitle) => Text(
+                subtitle.connectionState == ConnectionState.done
+                    ? (subtitle.data ?? '')
+                    : l10n.calculating,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+        ),
+      ],
+    );
   }
 }

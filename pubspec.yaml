@@ -36,7 +36,7 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   file: ^7.0.1
-  archive: ^4.0.0
+  archive: ^4.6.0
   path: ^1.9.0
   flutter_bloc: ^9.1.1
   equatable: ^2.0.7

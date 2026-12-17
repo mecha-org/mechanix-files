@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:file/file.dart';
+import 'package:mechanix_files/core/constants/icons.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
+import 'package:mechanix_files/core/utils/app_logger.dart';
 import 'package:mechanix_files/core/constants/path_constants.dart';
 import 'package:mechanix_files/core/utils/commons.dart';
 import 'package:mechanix_files/core/utils/snackbar.dart';
@@ -8,7 +10,10 @@ import 'package:mechanix_files/features/files_explorer/blocs/file_boc.dart';
 import 'package:mechanix_files/features/files_explorer/blocs/file_event.dart';
 import 'package:mechanix_files/features/files_explorer/blocs/file_state.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/copy_progress.dart';
 import 'package:mechanix_files/features/files_explorer/data/repositories/file_repository.dart';
+import 'package:mechanix_files/features/files_explorer/data/zip_extractor.dart';
+import 'package:mechanix_files/features/files_explorer/presentation/extract_sheet.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/explorer_app_bar.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/breadcrumbs.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/commons.dart';
@@ -825,6 +830,258 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     controller.toggleShowHiddenFiles();
 
     context.read<FilesBloc>().add(ToggleHiddenFiles());
+  }
+
+  /// One extraction at a time.
+  bool _extracting = false;
+
+  /// Shows the extract sheet for a tapped zip.
+  Future<void> handleZipTap(String zipPath) async {
+    if (_extracting) {
+      showAppSnackbar(context, AppLocalizations.of(context)!.extractInProgress);
+      return;
+    }
+    final choice = await showExtractSheet(context, zipPath: zipPath);
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case ExtractChoice.here:
+        await handleExtractHere(zipPath);
+      case ExtractChoice.to:
+        await handleExtractTo(zipPath);
+    }
+  }
+
+  /// Extracts next to the zip and opens the folder, with UNDO.
+  Future<void> handleExtractHere(String zipPath) async {
+    final l10n = AppLocalizations.of(context)!;
+    final startPath = controller.getCurrentPath;
+    final fromSearch = _searchRoute?.isActive ?? false;
+
+    final folder = await _runExtraction(
+      zipPath,
+      (progress) => ZipExtractor.extractHere(zipPath, progress: progress),
+    );
+    if (folder == null || !mounted) return;
+
+    final count = await _visibleEntryCount(folder);
+    if (!mounted) return;
+
+    // Don't navigate if the user moved on meanwhile.
+    final stillThere =
+        controller.getCurrentPath == startPath &&
+        fromSearch == (_searchRoute?.isActive ?? false);
+    if (stillThere) {
+      _closeSearch();
+      await controller.openDirectory(AppFileSystem.instance.directory(folder));
+    } else {
+      await controller.reload();
+    }
+    if (!mounted) return;
+
+    showAppSnackbar(
+      context,
+      l10n.itemsExtracted(count),
+      actionLabel: l10n.undo.toUpperCase(),
+      onAction: () => _undoExtractHere(folder),
+    );
+  }
+
+  /// Deletes the extracted folder; goes up if it is open.
+  Future<void> _undoExtractHere(String folder) async {
+    try {
+      await AppFileSystem.instance.directory(folder).delete(recursive: true);
+    } catch (e) {
+      AppLogger.e('Failed to undo extract of $folder: $e');
+    }
+    if (!mounted) return;
+
+    final current = controller.getCurrentPath;
+    if (current == folder || p.isWithin(folder, current)) {
+      await controller.openDirectory(
+        AppFileSystem.instance.directory(p.dirname(folder)),
+      );
+    } else {
+      await controller.reload();
+    }
+  }
+
+  /// Extracts into a folder picked in the Extract to sheet.
+  Future<void> handleExtractTo(String zipPath) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    // Check the zip first, so a bad one fails before picking a folder.
+    // Busy meanwhile, so another tap can't open a second sheet.
+    final ZipSummary summary;
+    _extracting = true;
+    try {
+      summary = await ZipExtractor.inspect(zipPath);
+      if (summary.itemCount == 0) throw const ZipEmpty();
+    } catch (e) {
+      if (mounted) {
+        showAppSnackbar(context, _extractErrorMessage(l10n, zipPath, e));
+      }
+      return;
+    } finally {
+      _extracting = false;
+    }
+    if (!mounted) return;
+
+    final destination = await showFolderPickerSheet(
+      context,
+      title: l10n.extractTo,
+      items: [zipPath],
+      showHiddenFiles: controller.showHiddenFiles,
+      allowItemsFolder: true,
+      summary: FolderPickerSummary(
+        icon: FileIcons.archiveFile,
+        title: p.basename(zipPath),
+        subtitle: _zipSubtitle(l10n, zipPath, summary),
+      ),
+    );
+    if (destination == null || !mounted) return;
+
+    final created = await _runExtraction(
+      zipPath,
+      (progress) => ZipExtractor.extractTo(
+        zipPath,
+        destination,
+        progress: progress,
+        summary: summary,
+      ),
+    );
+    if (created == null || !mounted) return;
+
+    await controller.reload();
+    if (!mounted) return;
+
+    showAppSnackbar(
+      context,
+      l10n.extractedTo(_folderLabel(l10n, destination)),
+      actionLabel: l10n.view.toUpperCase(),
+      onAction: () {
+        // From search, VIEW leaves it for the destination folder.
+        _closeSearch();
+        controller.openDirectory(AppFileSystem.instance.directory(destination));
+      },
+    );
+  }
+
+  /// Runs [extract] with a progress snackbar; null if cancelled or failed.
+  Future<T?> _runExtraction<T>(
+    String zipPath,
+    Future<T> Function(CopyProgress progress) extract,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final name = p.basename(zipPath);
+    _extracting = true;
+
+    final progress = CopyProgress();
+    final label = ValueNotifier(l10n.extractingNamed(name, 0));
+    void updateLabel() {
+      label.value = l10n.extractingNamed(
+        name,
+        (progress.fraction.value * 100).round(),
+      );
+    }
+
+    progress.fraction.addListener(updateLabel);
+
+    // Skip the snackbar for quick extractions.
+    MechanixSnackbarController? bar;
+    final showTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      bar = showProgressSnackbar(
+        context,
+        label,
+        actionLabel: l10n.cancel.toUpperCase(),
+        onAction: progress.cancel,
+      );
+    });
+
+    String? message;
+    T? result;
+    try {
+      result = await extract(progress);
+    } catch (e) {
+      message = _extractErrorMessage(l10n, zipPath, e);
+    } finally {
+      _extracting = false;
+      showTimer.cancel();
+      bar?.close();
+      progress.fraction.removeListener(updateLabel);
+      progress.dispose();
+      label.dispose();
+    }
+
+    if (message != null) {
+      if (mounted) {
+        showAppSnackbar(context, message);
+        await controller.reload();
+      }
+      return null;
+    }
+    return result;
+  }
+
+  /// Snackbar text for an extraction error.
+  static String _extractErrorMessage(
+    AppLocalizations l10n,
+    String zipPath,
+    Object error,
+  ) {
+    final name = p.basename(zipPath);
+    if (error is ExtractCancelled) return l10n.extractCancelled;
+    if (error is ZipPasswordProtected) return l10n.zipPasswordProtected(name);
+    if (error is ZipEmpty) return l10n.zipEmpty(name);
+    AppLogger.e('Failed to extract $zipPath: $error');
+    return l10n.extractFailed(name);
+  }
+
+  /// "5 items · 6 KB".
+  static Future<String> _zipSubtitle(
+    AppLocalizations l10n,
+    String zipPath,
+    ZipSummary summary,
+  ) async {
+    var size = 0;
+    try {
+      size = await AppFileSystem.instance.file(zipPath).length();
+    } catch (_) {
+      // Show 0 B.
+    }
+    return l10n.itemCountWithSize(summary.itemCount, formatBytesDecimal(size));
+  }
+
+  /// Item count in [folder], respecting hidden files.
+  Future<int> _visibleEntryCount(String folder) async {
+    final showHidden = controller.showHiddenFiles;
+    try {
+      return await AppFileSystem.instance
+          .directory(folder)
+          .list(followLinks: false)
+          .where((e) => showHidden || !p.basename(e.path).startsWith('.'))
+          .length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Display name for [path], e.g. "Documents".
+  static String _folderLabel(AppLocalizations l10n, String path) {
+    final normalized = p.normalize(path);
+    if (normalized == '/') return l10n.root;
+    final known = {
+      AppPaths.homeDir: l10n.home,
+      AppPaths.documentsDir: l10n.documents,
+      AppPaths.downloadsDir: l10n.downloads,
+      AppPaths.picturesDir: l10n.pictures,
+      AppPaths.musicDir: l10n.music,
+      AppPaths.videosDir: l10n.videos,
+    };
+    for (final MapEntry(key: dir, value: label) in known.entries) {
+      if (p.normalize(dir) == normalized) return label;
+    }
+    return p.basename(normalized);
   }
 
   Future<void> handleMoveToTrash() async {

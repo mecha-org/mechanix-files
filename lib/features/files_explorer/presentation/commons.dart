@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:mechanix_files/core/services/open_with_service.dart';
 import 'package:mechanix_files/core/utils/snackbar.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
+import 'package:mechanix_files/features/files_explorer/data/zip_extractor.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
 import 'package:mechanix_files/features/previews/presentation/audio.dart';
@@ -56,6 +57,12 @@ Future<void> handleFileTap(
 
   if (isSelectionMode) {
     state?.toggleSelection(fullPath);
+    return;
+  }
+
+  // Zips open the extract sheet.
+  if (state != null && ZipExtractor.isZip(fullPath)) {
+    await state.handleZipTap(fullPath);
     return;
   }
 
