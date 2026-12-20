@@ -70,6 +70,17 @@
       }
     }
   },
+  "matchOfTotalMore": "{current} of {total}+",
+  "@matchOfTotalMore": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "lineColumn": "Ln {line}, Col {column}",
   "@lineColumn": {
     "placeholders": {
@@ -534,5 +545,61 @@
         "type": "String"
       }
     }
-  }
+  },
+  "compress": "Compress",
+  "compressItems": "{count, plural, =1{Compress 1 item} other{Compress {count} items}}",
+  "@compressItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "compressTo": "Compress to",
+  "archiveDefaultName": "Archive",
+  "compressingNamed": "Compressing {name} · {percent}%",
+  "@compressingNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "compressedTo": "Compressed to {name}",
+  "@compressedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compressFailed": "Couldn't create {name}",
+  "@compressFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compressNoSpace": "Not enough space to create {name}",
+  "@compressNoSpace": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compressUnreadable": "Couldn't read {name}",
+  "@compressUnreadable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compressCancelled": "Compression cancelled",
+  "compressInProgress": "Wait for the current compression to finish"
 }

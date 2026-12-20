@@ -5,13 +5,14 @@ import 'dart:io' show FileSystemException;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:mechanix_files/core/constants/icons.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/snackbar.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/previews/data/code_languages.dart';
+import 'package:mechanix_files/features/previews/data/code_search.dart';
+import 'package:mechanix_files/features/previews/data/code_syntax.dart';
 import 'package:mechanix_files/features/previews/presentation/document_viewer_bars.dart';
 import 'package:mechanix_files/features/previews/presentation/image.dart'
     show showDiscardChangesSheet;
@@ -20,8 +21,6 @@ import 'package:mechanix_files/features/search/presentation/search_widgets.dart'
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:re_editor/re_editor.dart';
-import 'package:re_highlight/re_highlight.dart'
-    show Highlight, Mode, TextSpanRenderer;
 import 'package:re_highlight/styles/atom-one-dark.dart';
 import 'package:widgets/widgets.dart';
 
@@ -49,20 +48,20 @@ class _CodePreviewState extends State<CodePreview> {
   static const _fontSize = 13.0;
   static const _fontHeight = 1.4;
 
-  /// Above this, highlight only visible lines (full highlighting is slow).
-  static const _fullHighlightMaxChars = 128 * 1024;
+  /// Presses this close to the right or bottom edge go to the scrollbars.
+  static const _scrollbarHitWidth = 16.0;
 
   CodeLineEditingController? _controller;
-  CodeFindController? _find;
-  CodeHighlightTheme? _codeTheme;
-  _LineHighlighter? _lineHighlighter;
+  CodeSearchController? _find;
+  CodeSyntaxHighlighter? _syntax;
   final _scroll = CodeScrollController();
   final _codeFocus = FocusNode();
   late final _menu = _CodeContextMenu(isEditable: () => _mode == _Mode.edit);
 
   bool _hasError = false;
 
-  /// False for non-UTF-8 files: saving would change them.
+  /// False for non-UTF-8 files or mixed line endings: saving would change
+  /// them.
   bool _canEdit = false;
 
   CodeLines? _savedLines;
@@ -96,21 +95,16 @@ class _CodePreviewState extends State<CodePreview> {
   }
 
   double _lastScrollPixels = 0;
-  bool _resetting = false;
 
-  /// re_editor lays out every skipped line on a big upward jump; a reset
+  /// re_editor lays out every skipped line on a big upward jump; a repaint
   /// makes it start at the new position.
   void _onVerticalScroll() {
     final scroller = _scroll.verticalScroller;
-    if (!scroller.hasClients || _resetting) return;
+    if (!scroller.hasClients) return;
     final position = scroller.position;
     final jumpUp = _lastScrollPixels - position.pixels;
     _lastScrollPixels = position.pixels;
-    if (jumpUp > position.viewportDimension) {
-      _resetting = true;
-      _controller?.forceRepaint();
-      _resetting = false;
-    }
+    if (jumpUp > position.viewportDimension) _controller?.forceRepaint();
   }
 
   Future<void> _load() async {
@@ -121,30 +115,27 @@ class _CodePreviewState extends State<CodePreview> {
       final decoded = await compute(_decode, bytes);
       if (!mounted) return;
 
-      final mode = codeLanguageFor(widget.filePath);
-      final fullHighlight =
-          mode != null && decoded.chars <= _fullHighlightMaxChars;
-      if (mode != null && !fullHighlight) {
-        _lineHighlighter = _LineHighlighter(mode, atomOneDarkTheme);
-      }
+      final syntax =
+          codeLanguageFor(widget.filePath) == null
+              ? null
+              : CodeSyntaxHighlighter(
+                path: widget.filePath,
+                theme: atomOneDarkTheme,
+              );
       final controller = CodeLineEditingController(
         codeLines: decoded.lines,
         options: CodeLineOptions(
           lineBreak: decoded.crlf ? TextLineBreak.crlf : TextLineBreak.lf,
         ),
-        spanBuilder: _lineHighlighter?.build,
+        spanBuilder: syntax?.build,
       )..addListener(_onControllerChanged);
-      _lineHighlighter?.onHighlighted = controller.forceRepaint;
+      syntax
+        ?..onChanged = controller.forceRepaint
+        ..attach(controller);
       setState(() {
         _controller = controller;
-        _find = CodeFindController(controller);
-        _codeTheme =
-            fullHighlight
-                ? CodeHighlightTheme(
-                  languages: {'code': CodeHighlightThemeMode(mode: mode)},
-                  theme: atomOneDarkTheme,
-                )
-                : null;
+        _find = CodeSearchController(controller);
+        _syntax = syntax;
         _savedLines = controller.codeLines;
         _checkedLines = controller.codeLines;
         _canEdit = decoded.canEdit;
@@ -160,7 +151,7 @@ class _CodePreviewState extends State<CodePreview> {
     _longPressTimer?.cancel();
     _tapTimer?.cancel();
     _menu.dismiss();
-    _lineHighlighter?.dispose();
+    _syntax?.dispose();
     _scroll.verticalScroller.removeListener(_onVerticalScroll);
     _find?.dispose();
     _controller?.dispose();
@@ -200,6 +191,8 @@ class _CodePreviewState extends State<CodePreview> {
 
   /// Back to view; confirms discarding unsaved changes.
   Future<void> _closeEdit() async {
+    // Discarding mid-save would leave the editor out of sync with the file.
+    if (_saving) return;
     final controller = _controller;
     if (_dirty.value && controller != null) {
       final discard = await showDiscardChangesSheet(context);
@@ -418,37 +411,94 @@ class _CodePreviewState extends State<CodePreview> {
     final box = _editorKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return true;
     final local = box.globalToLocal(globalPosition);
-    return local.dx < box.size.width - 16 && local.dy < box.size.height - 16;
+    return local.dx < box.size.width - _scrollbarHitWidth &&
+        local.dy < box.size.height - _scrollbarHitWidth;
+  }
+
+  // Scrolls like Scrollable does: hold on press, ScrollPosition.drag
+  // (with its fling physics) once it moves, locked to the main axis.
+  ScrollHoldController? _verticalHold;
+  ScrollHoldController? _horizontalHold;
+  Drag? _drag;
+  Axis? _dragAxis;
+
+  void _onDragDown(DragDownDetails details) {
+    _releaseHolds();
+    final vertical = _scroll.verticalScroller;
+    final horizontal = _scroll.horizontalScroller;
+    if (vertical.hasClients) {
+      _verticalHold = vertical.position.hold(() => _verticalHold = null);
+    }
+    if (horizontal.hasClients) {
+      _horizontalHold = horizontal.position.hold(() => _horizontalHold = null);
+    }
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
-    _scrollBy(_scroll.verticalScroller, details.delta.dy);
-    _scrollBy(_scroll.horizontalScroller, details.delta.dx);
-  }
-
-  void _onDragEnd(DragEndDetails details) {
-    final velocity = details.velocity.pixelsPerSecond;
-    _fling(_scroll.verticalScroller, velocity.dy);
-    _fling(_scroll.horizontalScroller, velocity.dx);
-  }
-
-  static void _scrollBy(ScrollController scroller, double delta) {
-    if (!scroller.hasClients || delta == 0) return;
-    final position = scroller.position;
-    position.jumpTo(
-      (position.pixels - delta).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
+    if (_dragAxis == null) {
+      final axis =
+          details.delta.dx.abs() > details.delta.dy.abs()
+              ? Axis.horizontal
+              : Axis.vertical;
+      final scroller =
+          axis == Axis.vertical
+              ? _scroll.verticalScroller
+              : _scroll.horizontalScroller;
+      _releaseHolds();
+      if (!scroller.hasClients) return;
+      _dragAxis = axis;
+      _drag = scroller.position.drag(
+        DragStartDetails(
+          sourceTimeStamp: details.sourceTimeStamp,
+          globalPosition: details.globalPosition - details.delta,
+          localPosition: details.localPosition - details.delta,
+        ),
+        () => _drag = null,
+      );
+    }
+    final delta =
+        _dragAxis == Axis.vertical ? details.delta.dy : details.delta.dx;
+    _drag?.update(
+      DragUpdateDetails(
+        sourceTimeStamp: details.sourceTimeStamp,
+        delta:
+            _dragAxis == Axis.vertical ? Offset(0, delta) : Offset(delta, 0),
+        primaryDelta: delta,
+        globalPosition: details.globalPosition,
+        localPosition: details.localPosition,
       ),
     );
   }
 
-  static void _fling(ScrollController scroller, double velocity) {
-    if (!scroller.hasClients) return;
-    final position = scroller.position;
-    if (position is ScrollPositionWithSingleContext) {
-      position.goBallistic(-velocity);
-    }
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.velocity.pixelsPerSecond;
+    final speed = _dragAxis == Axis.vertical ? velocity.dy : velocity.dx;
+    _drag?.end(
+      DragEndDetails(
+        velocity: Velocity(
+          pixelsPerSecond:
+              _dragAxis == Axis.vertical ? Offset(0, speed) : Offset(speed, 0),
+        ),
+        primaryVelocity: speed,
+      ),
+    );
+    _endDrag();
+  }
+
+  void _onDragCancel() {
+    _drag?.cancel();
+    _endDrag();
+  }
+
+  void _endDrag() {
+    _releaseHolds();
+    _drag = null;
+    _dragAxis = null;
+  }
+
+  void _releaseHolds() {
+    _verticalHold?.cancel();
+    _horizontalHold?.cancel();
   }
 
   @override
@@ -533,8 +583,10 @@ class _CodePreviewState extends State<CodePreview> {
                             recognizer,
                           ) {
                             recognizer
+                              ..onDown = _onDragDown
                               ..onUpdate = _onDragUpdate
-                              ..onEnd = _onDragEnd;
+                              ..onEnd = _onDragEnd
+                              ..onCancel = _onDragCancel;
                           }),
                     },
                     child: Focus(
@@ -600,9 +652,12 @@ class _CodePreviewState extends State<CodePreview> {
         key: const ValueKey('code_edit_close'),
         icon: ImageIcon(
           const AssetImage(FileIcons.close),
-          color: colorScheme.onSurface,
+          color:
+              _saving
+                  ? colorScheme.onSurface.withValues(alpha: 0.38)
+                  : colorScheme.onSurface,
         ),
-        onPressed: _closeEdit,
+        onPressed: _saving ? null : _closeEdit,
       ),
       title: Text(
         p.basename(widget.filePath),
@@ -678,7 +733,6 @@ class _CodePreviewState extends State<CodePreview> {
         cursorColor: colorScheme.primary,
         selectionColor: colorScheme.primary.withValues(alpha: 0.45),
         highlightColor: colorScheme.primary.withValues(alpha: 0.25),
-        codeTheme: _codeTheme,
       ),
       indicatorBuilder: (
         context,
@@ -732,7 +786,10 @@ class _CodePreviewState extends State<CodePreview> {
           final count = result?.matches.length ?? 0;
           final String label;
           if (result != null && count > 0) {
-            label = l10n.matchOfTotal(result.index + 1, count);
+            label =
+                find.hasMoreMatches
+                    ? l10n.matchOfTotalMore(result.index + 1, count)
+                    : l10n.matchOfTotal(result.index + 1, count);
           } else if (value != null &&
               value.option.pattern.isNotEmpty &&
               !value.searching) {
@@ -817,7 +874,7 @@ class _DragScrollRecognizer extends PanGestureRecognizer {
   }
 }
 
-typedef _Decoded = ({CodeLines lines, int chars, bool crlf, bool canEdit});
+typedef _Decoded = ({CodeLines lines, bool crlf, bool canEdit});
 
 /// Runs in a background isolate.
 _Decoded _decode(Uint8List bytes) {
@@ -829,126 +886,18 @@ _Decoded _decode(Uint8List bytes) {
     text = utf8.decode(bytes, allowMalformed: true);
     canEdit = false;
   }
+  // re_editor splits on lone \r too and saves one line break for all lines,
+  // so files with lone \r or mixed endings would be rewritten: view-only.
+  final crlf = text.contains('\r\n');
+  final withoutCrlf = text.replaceAll('\r\n', '');
+  final lf = withoutCrlf.contains('\n');
+  final loneCr = withoutCrlf.contains('\r');
+  canEdit = canEdit && !loneCr && !(crlf && lf);
   return (
     lines: text.codeLines,
-    chars: text.length,
-    crlf: text.contains('\r\n'),
+    crlf: crlf,
     canEdit: canEdit,
   );
-}
-
-/// Highlights visible lines one by one (multi-line constructs may be
-/// colored wrongly). Lines over the frame budget are colored just after.
-class _LineHighlighter {
-  _LineHighlighter(Mode mode, this._theme)
-    : _highlight = Highlight()..registerLanguage('code', mode);
-
-  static const _maxLineLength = 2000;
-  static const _maxCached = 3000;
-  static const _maxPending = 200;
-  static const _frameBudgetUs = 4000;
-  static const _sliceBudgetUs = 6000;
-
-  final Highlight _highlight;
-  final Map<String, TextStyle> _theme;
-
-  /// Repaints after deferred lines are done.
-  VoidCallback? onHighlighted;
-
-  /// By line text, oldest first.
-  final _cache = <String, TextSpan?>{};
-
-  /// Newest last.
-  final _pending = <String>{};
-
-  int _frameSpentUs = 0;
-  bool _inFrame = false;
-  bool _processing = false;
-  bool _disposed = false;
-
-  void dispose() => _disposed = true;
-
-  TextSpan build({
-    required BuildContext context,
-    required int index,
-    required CodeLine codeLine,
-    required TextSpan textSpan,
-    required TextStyle style,
-  }) {
-    final text = codeLine.text;
-    if (text.trim().isEmpty || text.length > _maxLineLength) return textSpan;
-
-    if (_cache.containsKey(text)) {
-      final span = _cache.remove(text);
-      _cache[text] = span;
-      return _wrap(span, textSpan, style);
-    }
-    if (_hasFrameBudget()) {
-      final watch = Stopwatch()..start();
-      final span = _highlightLine(text);
-      _frameSpentUs += watch.elapsedMicroseconds;
-      _store(text, span);
-      return _wrap(span, textSpan, style);
-    }
-    _pending
-      ..remove(text)
-      ..add(text);
-    if (!_processing) {
-      _processing = true;
-      Timer.run(_processPending);
-    }
-    return textSpan;
-  }
-
-  bool _hasFrameBudget() {
-    if (!_inFrame) {
-      _inFrame = true;
-      _frameSpentUs = 0;
-      SchedulerBinding.instance.addPostFrameCallback((_) => _inFrame = false);
-    }
-    return _frameSpentUs < _frameBudgetUs;
-  }
-
-  /// Short slices, newest first.
-  void _processPending() {
-    if (_disposed) return;
-    if (_pending.length > _maxPending) {
-      _pending.removeAll(_pending.take(_pending.length - _maxPending).toList());
-    }
-    final watch = Stopwatch()..start();
-    var done = 0;
-    while (_pending.isNotEmpty && watch.elapsedMicroseconds < _sliceBudgetUs) {
-      final text = _pending.last;
-      _pending.remove(text);
-      if (!_cache.containsKey(text)) _store(text, _highlightLine(text));
-      done++;
-    }
-    if (done > 0) onHighlighted?.call();
-    if (_pending.isEmpty) {
-      _processing = false;
-    } else {
-      // Let a frame through between slices.
-      Timer(const Duration(milliseconds: 16), _processPending);
-    }
-  }
-
-  void _store(String text, TextSpan? span) {
-    if (_cache.length >= _maxCached) _cache.remove(_cache.keys.first);
-    _cache[text] = span;
-  }
-
-  static TextSpan _wrap(TextSpan? span, TextSpan plain, TextStyle style) =>
-      span == null ? plain : TextSpan(style: style, children: [span]);
-
-  TextSpan? _highlightLine(String text) {
-    try {
-      final renderer = TextSpanRenderer(null, _theme);
-      _highlight.highlight(code: text, language: 'code').render(renderer);
-      return renderer.span;
-    } catch (_) {
-      return null;
-    }
-  }
 }
 
 /// Mechanix-style cut/copy/paste/select all menu.

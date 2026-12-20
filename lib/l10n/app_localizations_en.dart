@@ -166,6 +166,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String matchOfTotalMore(int current, int total) {
+    return '$current of $total+';
+  }
+
+  @override
   String lineColumn(int line, int column) {
     return 'Ln $line, Col $column';
   }
@@ -717,4 +722,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String zipEmpty(String name) {
     return '$name is empty';
   }
+
+  @override
+  String get compress => 'Compress';
+
+  @override
+  String compressItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Compress $count items',
+      one: 'Compress 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get compressTo => 'Compress to';
+
+  @override
+  String get archiveDefaultName => 'Archive';
+
+  @override
+  String compressingNamed(String name, int percent) {
+    return 'Compressing $name · $percent%';
+  }
+
+  @override
+  String compressedTo(String name) {
+    return 'Compressed to $name';
+  }
+
+  @override
+  String compressFailed(String name) {
+    return 'Couldn\'t create $name';
+  }
+
+  @override
+  String compressNoSpace(String name) {
+    return 'Not enough space to create $name';
+  }
+
+  @override
+  String compressUnreadable(String name) {
+    return 'Couldn\'t read $name';
+  }
+
+  @override
+  String get compressCancelled => 'Compression cancelled';
+
+  @override
+  String get compressInProgress => 'Wait for the current compression to finish';
 }

@@ -400,6 +400,12 @@ abstract class AppLocalizations {
   /// **'{current} of {total}'**
   String matchOfTotal(int current, int total);
 
+  /// No description provided for @matchOfTotalMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}+'**
+  String matchOfTotalMore(int current, int total);
+
   /// No description provided for @lineColumn.
   ///
   /// In en, this message translates to:
@@ -1125,6 +1131,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} is empty'**
   String zipEmpty(String name);
+
+  /// No description provided for @compress.
+  ///
+  /// In en, this message translates to:
+  /// **'Compress'**
+  String get compress;
+
+  /// No description provided for @compressItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Compress 1 item} other{Compress {count} items}}'**
+  String compressItems(int count);
+
+  /// No description provided for @compressTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Compress to'**
+  String get compressTo;
+
+  /// No description provided for @archiveDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get archiveDefaultName;
+
+  /// No description provided for @compressingNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressing {name} · {percent}%'**
+  String compressingNamed(String name, int percent);
+
+  /// No description provided for @compressedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressed to {name}'**
+  String compressedTo(String name);
+
+  /// No description provided for @compressFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create {name}'**
+  String compressFailed(String name);
+
+  /// No description provided for @compressNoSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough space to create {name}'**
+  String compressNoSpace(String name);
+
+  /// No description provided for @compressUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read {name}'**
+  String compressUnreadable(String name);
+
+  /// No description provided for @compressCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Compression cancelled'**
+  String get compressCancelled;
+
+  /// No description provided for @compressInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the current compression to finish'**
+  String get compressInProgress;
 }
 
 class _AppLocalizationsDelegate
