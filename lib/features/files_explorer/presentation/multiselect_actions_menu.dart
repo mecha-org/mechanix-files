@@ -189,6 +189,16 @@ class _MultiselectActionsMenuState extends State<MultiselectActionsMenu> {
                       },
                     ),
                     item(
+                      key: const ValueKey('selection_menu_compress'),
+                      icon: FileIcons.archiveFile,
+                      label: l10n.compressItems(count),
+                      enabled: hasSelection,
+                      onTap: () {
+                        close();
+                        state.handleCompress();
+                      },
+                    ),
+                    item(
                       icon: FileIcons.delete,
                       label: l10n.moveToTrash,
                       enabled: hasSelection,

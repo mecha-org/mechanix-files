@@ -12,6 +12,7 @@ import 'package:mechanix_files/features/files_explorer/blocs/file_state.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/copy_progress.dart';
 import 'package:mechanix_files/features/files_explorer/data/repositories/file_repository.dart';
+import 'package:mechanix_files/features/files_explorer/data/zip_compressor.dart';
 import 'package:mechanix_files/features/files_explorer/data/zip_extractor.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/extract_sheet.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/explorer_app_bar.dart';
@@ -832,13 +833,22 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     context.read<FilesBloc>().add(ToggleHiddenFiles());
   }
 
-  /// One extraction at a time.
+  /// One zip job (extract or compress) at a time.
   bool _extracting = false;
+  bool _compressing = false;
+
+  /// Why a new zip job can't start now, or null if it can.
+  String? _zipJobBusyMessage(AppLocalizations l10n) {
+    if (_extracting) return l10n.extractInProgress;
+    if (_compressing) return l10n.compressInProgress;
+    return null;
+  }
 
   /// Shows the extract sheet for a tapped zip.
   Future<void> handleZipTap(String zipPath) async {
-    if (_extracting) {
-      showAppSnackbar(context, AppLocalizations.of(context)!.extractInProgress);
+    final busy = _zipJobBusyMessage(AppLocalizations.of(context)!);
+    if (busy != null) {
+      showAppSnackbar(context, busy);
       return;
     }
     final choice = await showExtractSheet(context, zipPath: zipPath);
@@ -970,29 +980,51 @@ class FileExplorerPageState extends State<FileExplorerPage> {
   Future<T?> _runExtraction<T>(
     String zipPath,
     Future<T> Function(CopyProgress progress) extract,
-  ) async {
+  ) {
     final l10n = AppLocalizations.of(context)!;
     final name = p.basename(zipPath);
-    _extracting = true;
+    return _runZipJob(
+      extract,
+      name: name,
+      label: (slot, percent) => l10n.extractingNamed(slot, percent),
+      errorMessage: (e) => _extractErrorMessage(l10n, zipPath, e),
+      setBusy: (busy) => _extracting = busy,
+    );
+  }
+
+  /// Runs [job] with a progress snackbar labelled by [label] and a CANCEL
+  /// action; null if cancelled or failed, after showing [errorMessage].
+  /// A long [name] is shortened in the middle; the percentage always shows.
+  Future<T?> _runZipJob<T>(
+    Future<T> Function(CopyProgress progress) job, {
+    required String name,
+    required String Function(String nameSlot, int percent) label,
+    required String Function(Object error) errorMessage,
+    required void Function(bool busy) setBusy,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    setBusy(true);
 
     final progress = CopyProgress();
-    final label = ValueNotifier(l10n.extractingNamed(name, 0));
+    // The label with a slot where the name goes; see showProgressSnackbar.
+    final labelText = ValueNotifier(label(progressNameSlot, 0));
     void updateLabel() {
-      label.value = l10n.extractingNamed(
-        name,
+      labelText.value = label(
+        progressNameSlot,
         (progress.fraction.value * 100).round(),
       );
     }
 
     progress.fraction.addListener(updateLabel);
 
-    // Skip the snackbar for quick extractions.
+    // Skip the snackbar for quick jobs.
     MechanixSnackbarController? bar;
     final showTimer = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
       bar = showProgressSnackbar(
         context,
-        label,
+        labelText,
+        name: name,
         actionLabel: l10n.cancel.toUpperCase(),
         onAction: progress.cancel,
       );
@@ -1001,16 +1033,16 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     String? message;
     T? result;
     try {
-      result = await extract(progress);
+      result = await job(progress);
     } catch (e) {
-      message = _extractErrorMessage(l10n, zipPath, e);
+      message = errorMessage(e);
     } finally {
-      _extracting = false;
+      setBusy(false);
       showTimer.cancel();
       bar?.close();
       progress.fraction.removeListener(updateLabel);
       progress.dispose();
-      label.dispose();
+      labelText.dispose();
     }
 
     if (message != null) {
@@ -1035,6 +1067,130 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     if (error is ZipEmpty) return l10n.zipEmpty(name);
     AppLogger.e('Failed to extract $zipPath: $error');
     return l10n.extractFailed(name);
+  }
+
+  /// Packs [items] (default: the selected items) into a zip named in the
+  /// name sheet. The zip goes next to the items; items from different
+  /// folders (search results) ask for a folder first.
+  Future<void> handleCompress([List<String>? items]) async {
+    final paths = items ?? selectedPathsNotifier.value.toList();
+    if (paths.isEmpty) return;
+
+    final l10n = AppLocalizations.of(context)!;
+    final busy = _zipJobBusyMessage(l10n);
+    if (busy != null) {
+      showAppSnackbar(context, busy);
+      return;
+    }
+
+    final String folder;
+    final common = ZipCompressor.commonParent(paths);
+    if (common != null) {
+      folder = common;
+    } else {
+      final picked = await showFolderPickerSheet(
+        context,
+        title: l10n.compressTo,
+        items: paths,
+        showHiddenFiles: controller.showHiddenFiles,
+        allowItemsFolder: true,
+      );
+      if (picked == null || !mounted) return;
+      folder = picked;
+    }
+
+    final suggested = ZipCompressor.suggestedName(
+      paths,
+      folder,
+      multipleName: l10n.archiveDefaultName,
+    );
+    final name = await showNameSheet(
+      context,
+      title: paths.length == 1 ? l10n.compress : l10n.compressItems(paths.length),
+      initialName: suggested,
+      showBack: true,
+      showClear: true,
+      selectBaseName: true,
+      fieldKey: const ValueKey('compress_name_field'),
+      validate: (name) => _invalidNameError(l10n, name),
+      onSave:
+          (name) =>
+              _nameError(l10n, folder, ZipCompressor.withZipExtension(name)),
+    );
+    if (name == null || !mounted) return;
+
+    clearSelection();
+    modeNotifier.value = ExplorerMode.browsing;
+
+    final zipName = ZipCompressor.withZipExtension(name);
+    final startPath = controller.getCurrentPath;
+    final fromSearch = _searchRoute?.isActive ?? false;
+
+    final zipPath = await _runZipJob(
+      (progress) => ZipCompressor.compress(
+        paths,
+        p.join(folder, zipName),
+        progress: progress,
+      ),
+      name: zipName,
+      label: (slot, percent) => l10n.compressingNamed(slot, percent),
+      errorMessage: (e) => _compressErrorMessage(l10n, zipName, e),
+      setBusy: (busy) => _compressing = busy,
+    );
+    if (zipPath == null || !mounted) return;
+
+    await controller.reload();
+    if (!mounted) return;
+
+    // Still looking at the zip's folder: offer UNDO; otherwise VIEW.
+    final zipVisible =
+        p.equals(controller.getCurrentPath, folder) &&
+        controller.getCurrentPath == startPath &&
+        !fromSearch;
+    if (zipVisible) {
+      showAppSnackbar(
+        context,
+        l10n.compressedTo(p.basename(zipPath)),
+        actionLabel: l10n.undo.toUpperCase(),
+        onAction: () => _undoCompress(zipPath),
+      );
+    } else {
+      showAppSnackbar(
+        context,
+        l10n.compressedTo(p.basename(zipPath)),
+        actionLabel: l10n.view.toUpperCase(),
+        onAction: () {
+          // From search, VIEW leaves it for the zip's folder.
+          _closeSearch();
+          controller.openDirectory(AppFileSystem.instance.directory(folder));
+        },
+      );
+    }
+  }
+
+  /// Deletes a zip made by Compress.
+  Future<void> _undoCompress(String zipPath) async {
+    try {
+      await AppFileSystem.instance.file(zipPath).delete();
+    } catch (e) {
+      AppLogger.e('Failed to undo compress to $zipPath: $e');
+    }
+    if (mounted) await controller.reload();
+  }
+
+  /// Snackbar text for a compression error.
+  static String _compressErrorMessage(
+    AppLocalizations l10n,
+    String zipName,
+    Object error,
+  ) {
+    if (error is CompressCancelled) return l10n.compressCancelled;
+    if (error is CompressNoSpace) return l10n.compressNoSpace(zipName);
+    if (error is CompressUnreadable) {
+      return l10n.compressUnreadable(p.basename(error.path));
+    }
+    AppLogger.e('Failed to compress to $zipName: $error');
+    return l10n.compressFailed(zipName);
   }
 
   /// "5 items · 6 KB".

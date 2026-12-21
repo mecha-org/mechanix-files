@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:mechanix_files/core/utils/middle_ellipsis.dart';
 import 'package:mechanix_files/core/constants/icons.dart';
+import 'package:mechanix_files/core/constants/path_constants.dart';
 import 'package:mechanix_files/core/services/open_with_service.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/commons.dart' as utils;
@@ -10,13 +11,15 @@ import 'package:mechanix_files/features/files_explorer/controllers/file_manager_
 import 'package:mechanix_files/features/files_explorer/presentation/commons.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
+import 'package:mechanix_files/features/trash/services/trash_path_service.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:widgets/widgets.dart';
 
 /// Menu for one long-pressed item: a header with its name, date and size,
-/// then Copy, Cut, New folder with this item, Move to · Open with (files) ·
+/// then Copy, Cut, New folder with this item, Move to, Compress · Open with
+/// (files) ·
 /// Rename, Info, Move to trash.
 class SingleSelectActionsMenu extends StatelessWidget {
   final String path;
@@ -46,6 +49,7 @@ class SingleSelectActionsMenu extends StatelessWidget {
     final fs = AppFileSystem.instance;
     final isFile = fs.isFileSync(path);
     final close = closeSingleSelectActionsSheet;
+    final inTrash = _isInTrash(path);
 
     // "16 Mar 2026 · 2.4 MB" (no size for folders).
     String subtitle = '';
@@ -168,6 +172,16 @@ class SingleSelectActionsMenu extends StatelessWidget {
                       state.handleMoveWithPicker([path]);
                     },
                   ),
+                  if (!inTrash)
+                    item(
+                      key: const ValueKey('single_select_compress'),
+                      icon: asset(FileIcons.archiveFile),
+                      label: l10n.compress,
+                      onTap: () {
+                        close();
+                        state.handleCompress([path]);
+                      },
+                    ),
 
                   /// Open with (files only): the portal's app chooser over D-Bus.
                   if (isFile) ...[
@@ -235,6 +249,18 @@ class SingleSelectActionsMenu extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether [path] is inside the trash, where Compress isn't offered.
+bool _isInTrash(String path) {
+  String trashRoot;
+  try {
+    trashRoot = TrashPathsService.trashBaseDir.path;
+  } catch (_) {
+    // Not initialised yet (e.g. in tests).
+    trashRoot = p.dirname(AppPaths.trashDir);
+  }
+  return p.isWithin(trashRoot, path);
 }
 
 /// Opens the menu for [path].

@@ -360,5 +360,51 @@ void main() {
         expect(find.text(localizations.filesHomeTitle), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Compress shows the name sheet with the suggested zip name',
+      (WidgetTester tester) async {
+        app.main();
+        await tester.pumpAndSettle();
+
+        final BuildContext context = tester.element(find.byType(FileHomePage));
+        final localizations = AppLocalizations.of(context)!;
+
+        await tester.tap(find.text(localizations.documents));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 1000));
+
+        await tester.longPress(findItemTile(testItemName));
+        await tester.pumpAndSettle();
+        expect(find.byType(SingleSelectActionsMenu), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('single_select_compress')));
+        await tester.pumpAndSettle();
+
+        // Name sheet, prefilled with "<item>.zip".
+        final field = find.byKey(const ValueKey('compress_name_field'));
+        expect(field, findsOneWidget);
+        expect(
+          find.descendant(of: field, matching: find.text('$testItemName.zip')),
+          findsOneWidget,
+        );
+
+        // Back closes it without creating anything.
+        await tester.tap(find.byKey(const ValueKey('name_sheet_back')));
+        await tester.pumpAndSettle();
+        expect(field, findsNothing);
+        expect(
+          fs.file('${AppPaths.documentsDir}/$testItemName.zip').existsSync(),
+          isFalse,
+        );
+
+        while (find.byType(FileExplorerPage).evaluate().isNotEmpty) {
+          final backButton = findIconButtonByAsset(FileIcons.back);
+          await tester.tap(backButton.last);
+          await tester.pumpAndSettle();
+        }
+        expect(find.text(localizations.filesHomeTitle), findsOneWidget);
+      },
+    );
   });
 }

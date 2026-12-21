@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mechanix_files/core/utils/middle_ellipsis.dart';
 import 'package:widgets/widgets.dart';
 
 /// Shows [text] in a Mechanix snackbar at the top of the screen, as the Clock
@@ -24,9 +25,14 @@ void showAppSnackbar(
 
 /// Shows a snackbar whose text follows [text] (e.g. "Copying 12 items ·
 /// 45%") and stays until closed with the returned controller.
+///
+/// With [name], [text] holds [progressNameSlot] where the name goes, and
+/// only the name is shortened (in the middle) to fit, so the rest, such as
+/// the percentage, always shows.
 MechanixSnackbarController showProgressSnackbar(
   BuildContext context,
   ValueListenable<String> text, {
+  String? name,
   String? actionLabel,
   VoidCallback? onAction,
 }) {
@@ -36,12 +42,33 @@ MechanixSnackbarController showProgressSnackbar(
       valueListenable: text,
       builder:
           (context, value, _) =>
-              Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
+              name == null || !value.contains(progressNameSlot)
+                  ? Text(value, maxLines: 1, overflow: TextOverflow.ellipsis)
+                  : _progressLabel(value, name),
     ),
     actionLabel: actionLabel,
     onAction: onAction,
     persist: true,
   ).show(context);
+}
+
+/// Marks where the name goes in a [showProgressSnackbar] text.
+const progressNameSlot = '\uFFFC';
+
+/// [text] with [name] in place of [progressNameSlot]: the name gets the width
+/// the text around it leaves and is shortened in the middle to fit.
+Widget _progressLabel(String text, String name) {
+  final at = text.indexOf(progressNameSlot);
+  final before = text.substring(0, at);
+  final after = text.substring(at + progressNameSlot.length);
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (before.isNotEmpty) Text(before, maxLines: 1, softWrap: false),
+      Flexible(child: MiddleEllipsisText(name)),
+      if (after.isNotEmpty) Text(after, maxLines: 1, softWrap: false),
+    ],
+  );
 }
 
 /// The app's snackbar look: a 48px flat grey bar with the message and
