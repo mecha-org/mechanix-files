@@ -60,7 +60,6 @@ class ExplorerBreadcrumbs extends StatelessWidget {
     final downloadsDir = AppPaths.downloadsDir;
     final documentsDir = AppPaths.documentsDir;
     final recentDir = AppPaths.recentDir;
-    final trashDir = AppPaths.trashDir;
 
     if (currentPath == '/' || currentPath.isEmpty) {
       return [
@@ -73,35 +72,6 @@ class ExplorerBreadcrumbs extends StatelessWidget {
       return [
         {'label': AppLocalizations.of(context)!.recent, 'path': recentDir},
       ];
-    }
-
-    /// Trash
-    if (currentPath == trashDir) {
-      return [
-        {'label': AppLocalizations.of(context)!.trash, 'path': trashDir},
-      ];
-    }
-
-    /// Inside Trash
-    if (currentPath.startsWith(trashDir)) {
-      breadcrumbs.add({
-        'label': AppLocalizations.of(context)!.trash,
-        'path': trashDir,
-      });
-
-      final relative = currentPath.substring(trashDir.length);
-
-      final segments = relative.split('/').where((e) => e.isNotEmpty).toList();
-
-      String accumulated = trashDir;
-
-      for (final segment in segments) {
-        accumulated = '$accumulated/$segment';
-
-        breadcrumbs.add({'label': segment, 'path': accumulated});
-      }
-
-      return breadcrumbs;
     }
 
     /// Home hierarchy
@@ -126,7 +96,6 @@ class ExplorerBreadcrumbs extends StatelessWidget {
             accumulated,
             downloadsDir,
             documentsDir,
-            trashDir,
             context,
           ),
           'path': accumulated,
@@ -153,19 +122,17 @@ class ExplorerBreadcrumbs extends StatelessWidget {
   }
 
   /// The label for [segment] at [path]: a translated name for the
-  /// Downloads, Documents and Trash folders themselves, else the name as is.
+  /// Downloads and Documents folders themselves, else the name as is.
   String _format(
     String segment,
     String path,
     String downloadsDir,
     String documentsDir,
-    String trashDir,
     BuildContext context,
   ) {
     final l10n = AppLocalizations.of(context)!;
     if (path == downloadsDir) return l10n.downloads;
     if (path == documentsDir) return l10n.documents;
-    if (path == trashDir) return l10n.trash;
     return segment;
   }
 }

@@ -9,6 +9,9 @@
   "music": "Music",
   "videos": "Videos",
   "usbDrive": "USB drive",
+  "usbDriveConnected": "USB drive connected",
+  "usbDriveRemoved": "USB drive removed",
+  "ok": "OK",
   "allowFileTransfer": "Allow file transfer in its USB settings.",
   "phoneNotSharing": "Allow file transfer",
   "hardDriveTitle": "Hard Drive",
@@ -278,7 +281,113 @@
       }
     }
   },
+  "itemsNotMovedToTrash": "{count, plural, =1{Couldn't move to trash} other{Couldn't move {count} items to trash}}",
+  "@itemsNotMovedToTrash": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "openTrash": "Open trash",
+  "restore": "Restore",
+  "trashIsEmpty": "Trash is empty",
+  "itemsRestored": "{count, plural, =1{Restored} other{{count} items restored}}",
+  "@itemsRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsNotRestored": "{count, plural, =1{Couldn't restore} other{Couldn't restore {count} items}}",
+  "@itemsNotRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "delete": "Delete",
+  "deletePermanently": "Delete permanently",
+  "deleteNamedItem": "Delete “{name}”?",
+  "@deleteNamedItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotBeUndone": "This can't be undone.",
+  "fileWillBeDeletedPermanently": "This file will be deleted permanently.",
+  "folderWillBeDeletedPermanently": "This folder will be deleted permanently.",
+  "selectedWillBeDeletedPermanently": "Selected files will be deleted permanently.",
+  "deleteCountItems": "Delete {count} items?",
+  "@deleteCountItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyTrash": "Empty trash",
+  "deletingItems": "Deleting · {done} of {total}",
+  "@deletingItems": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "cantTrashNamedItem": "“{name}” can't be moved to trash. Delete it permanently?",
+  "@cantTrashNamedItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cantTrashCountItems": "{count} items can't be moved to trash. Delete them permanently?",
+  "@cantTrashCountItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyingTrash": "Emptying trash · {done} of {total}",
+  "@emptyingTrash": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyTrashQuestion": "Empty trash?",
+  "emptyTrashMessage": "All items in the trash will be permanently deleted",
+  "itemsDeleted": "{count, plural, =1{Deleted permanently} other{{count} items deleted permanently}}",
+  "@itemsDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsNotDeleted": "{count, plural, =1{Couldn't delete} other{Couldn't delete {count} items}}",
+  "@itemsNotDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unknownLocation": "Unknown location",
   "enterPassword" : "Enter password",
   "incorrectPassword": "Incorrect password. Try again.",
   "fileLoadError" : "Failed to load file",

@@ -21,13 +21,12 @@ import 'package:path/path.dart' as p;
 import 'package:widgets/widgets.dart';
 
 /// The name shown for the folder at [path]: translated for Home, Downloads,
-/// Documents, Trash and the root, else its own name.
+/// Documents and the root, else its own name.
 String folderDisplayName(AppLocalizations l10n, String path) {
   if (path == '/' || path.isEmpty) return l10n.root;
   if (path == AppPaths.homeDir) return l10n.home;
   if (path == AppPaths.downloadsDir) return l10n.downloads;
   if (path == AppPaths.documentsDir) return l10n.documents;
-  if (path == AppPaths.trashDir) return l10n.trash;
   return p.basename(path);
 }
 

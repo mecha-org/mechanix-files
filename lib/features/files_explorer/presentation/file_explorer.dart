@@ -31,6 +31,10 @@ import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
 import 'package:mechanix_files/features/search/presentation/search_page.dart';
 import 'package:mechanix_files/features/trash/bloc/trash_bloc.dart';
 import 'package:mechanix_files/features/trash/bloc/trash_event.dart';
+import 'package:mechanix_files/features/trash/data/models/trash_result.dart';
+import 'package:mechanix_files/features/trash/data/repositories/trash_repository.dart';
+import 'package:mechanix_files/features/trash/presentation/delete_confirmation_sheet.dart';
+import 'package:mechanix_files/features/trash/presentation/delete_progress_snackbar.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -51,11 +55,7 @@ class FileExplorerPage extends StatefulWidget {
   final String? startPath;
   final List<FileItem> path;
 
-  const FileExplorerPage({
-    super.key,
-    this.startPath,
-    this.path = const [],
-  });
+  const FileExplorerPage({super.key, this.startPath, this.path = const []});
 
   @override
   State<FileExplorerPage> createState() => FileExplorerPageState();
@@ -70,6 +70,10 @@ class FileExplorerPageState extends State<FileExplorerPage> {
   final ValueNotifier<Set<String>> selectedPathsNotifier = ValueNotifier({});
 
   final ValueNotifier<bool> hasSelectionNotifier = ValueNotifier(false);
+
+  /// Whether items here can be moved to trash. False on a phone, where the
+  /// menus offer Delete permanently instead, as GNOME Files does.
+  final ValueNotifier<bool> canTrashNotifier = ValueNotifier(true);
   final ScrollController _scrollController = ScrollController();
 
   final downloadsDir = AppPaths.downloadsDir;
@@ -117,6 +121,14 @@ class FileExplorerPageState extends State<FileExplorerPage> {
       currentPath = newPath;
       _shouldRestoreScroll = true;
     });
+    _updateCanTrash(newPath);
+  }
+
+  Future<void> _updateCanTrash(String path) async {
+    if (path.isEmpty) return;
+    final canTrash = await context.read<TrashRepository>().canTrashIn(path);
+    // Another folder may have opened meanwhile.
+    if (mounted && currentPath == path) canTrashNotifier.value = canTrash;
   }
 
   void _onEntitiesChanged() {
@@ -203,13 +215,12 @@ class FileExplorerPageState extends State<FileExplorerPage> {
 
   @override
   void dispose() {
-
     controller.getPathNotifier.removeListener(_onPathChanged);
     controller.paginatedEntities.removeListener(_onEntitiesChanged);
 
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
-
+    canTrashNotifier.dispose();
 
     super.dispose();
   }
@@ -461,7 +472,9 @@ class FileExplorerPageState extends State<FileExplorerPage> {
   /// Closes search when an action from its results leads elsewhere.
   void _closeSearch() {
     final route = _searchRoute;
-    if (route != null && route.isActive) Navigator.of(context).removeRoute(route);
+    if (route != null && route.isActive) {
+      Navigator.of(context).removeRoute(route);
+    }
     _searchRoute = null;
   }
 
@@ -1106,7 +1119,8 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     );
     final name = await showNameSheet(
       context,
-      title: paths.length == 1 ? l10n.compress : l10n.compressItems(paths.length),
+      title:
+          paths.length == 1 ? l10n.compress : l10n.compressItems(paths.length),
       initialName: suggested,
       showBack: true,
       showClear: true,
@@ -1240,36 +1254,149 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     return p.basename(normalized);
   }
 
+  /// Moves the selected items to trash, or, where there's no trash (a
+  /// phone), deletes them permanently, as GNOME Files does.
   Future<void> handleMoveToTrash() async {
     final paths = selectedPathsNotifier.value.toList();
-
     if (paths.isEmpty) return;
+    // Checked now: the folder check may not have finished yet.
+    final canTrash = await context.read<TrashRepository>().canTrashIn(
+      p.dirname(paths.first),
+    );
+    if (!mounted) return;
+    canTrashNotifier.value = canTrash;
+    if (!canTrash) return handleDeletePermanently(paths);
 
     final confirmed = await showMoveToTrashConfirmationSheet(
       context: context,
       paths: paths,
     );
-
     if (confirmed != true || !mounted) return;
-    final completer = Completer<void>();
-    context.read<TrashBloc>().add(MoveToTrash(paths, completer: completer));
 
     clearSelection();
-    await completer.future;
+    final result = await _moveToTrash(paths);
     await controller.reload();
     if (!mounted) return;
+    if (result == null) {
+      final l10n = AppLocalizations.of(context)!;
+      showAppSnackbar(context, l10n.itemsNotMovedToTrash(paths.length));
+      return;
+    }
+    if (await _offerDeleteWhereNoTrash(result)) return;
+    if (mounted) _reportTrashed(result);
+  }
 
-    // "Moved to trash" with OPEN TRASH, as in the design.
+  /// Moves [paths] to trash; null if that failed as a whole.
+  Future<TrashResult?> _moveToTrash(List<String> paths) async {
+    final completer = Completer<TrashResult>();
+    context.read<TrashBloc>().add(MoveToTrash(paths, completer: completer));
+    try {
+      return await completer.future;
+    } catch (_) {
+      return null; // Logged by the bloc.
+    }
+  }
+
+  /// Offers to delete items whose filesystem has no trash, as GNOME does;
+  /// protected items (home, a trash) just fail. True if they were deleted,
+  /// which reports the result itself.
+  Future<bool> _offerDeleteWhereNoTrash(TrashResult result) async {
+    final noTrash = [
+      for (final MapEntry(key: path, value: reason) in result.failed.entries)
+        if (reason == TrashFailure.noTrash) path,
+    ];
+    if (noTrash.isEmpty) return false;
+
     final l10n = AppLocalizations.of(context)!;
-    showAppSnackbar(
+    final delete = await showDeletePermanentlyConfirmationSheet(
       context,
-      l10n.itemsMovedToTrash(paths.length),
-      actionLabel: l10n.openTrash.toUpperCase(),
-      onAction:
-          () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const TrashPage()),
-          ),
+      title:
+          noTrash.length == 1
+              ? l10n.cantTrashNamedItem(p.basename(noTrash.single))
+              : l10n.cantTrashCountItems(noTrash.length),
+      message: l10n.cannotBeUndone,
+      confirmLabel: l10n.delete,
     );
+    if (delete != true || !mounted) return false;
+
+    final otherFailures = result.failed.length - noTrash.length;
+    if (otherFailures > 0) {
+      showAppSnackbar(context, l10n.itemsNotMovedToTrash(otherFailures));
+    }
+    await _deletePaths(noTrash, quiet: otherFailures > 0);
+    return true;
+  }
+
+  /// "Moved to trash" with OPEN TRASH, as in the design, or the number of
+  /// items that couldn't be moved.
+  void _reportTrashed(TrashResult result) {
+    final l10n = AppLocalizations.of(context)!;
+    final notMoved = result.failed.length;
+    if (notMoved > 0) {
+      showAppSnackbar(context, l10n.itemsNotMovedToTrash(notMoved));
+    } else if (result.trashed.isNotEmpty) {
+      showAppSnackbar(
+        context,
+        l10n.itemsMovedToTrash(result.trashed.length),
+        actionLabel: l10n.openTrash.toUpperCase(),
+        onAction: openTrash,
+      );
+    }
+  }
+
+  /// Asks to confirm, then deletes [paths] for good; for places without a
+  /// trash, such as a phone.
+  Future<void> handleDeletePermanently(List<String> paths) async {
+    if (paths.isEmpty) return;
+    final isFolder =
+        paths.length == 1 &&
+        await AppFileSystem.instance.isDirectory(paths.single);
+    if (!mounted) return;
+    final confirmed = await showDeleteItemsConfirmationSheet(
+      context,
+      count: paths.length,
+      name: p.basename(paths.first),
+      isFolder: isFolder,
+    );
+    if (confirmed != true || !mounted) return;
+    clearSelection();
+    await _deletePaths(paths);
+  }
+
+  /// Deletes [paths] with progress, then reloads. Reports the result unless
+  /// [quiet] (another message is showing).
+  Future<void> _deletePaths(List<String> paths, {bool quiet = false}) async {
+    final l10n = AppLocalizations.of(context)!;
+    final bloc = context.read<TrashBloc>();
+    DeleteResult? result;
+    try {
+      result = await runWithDeleteProgress(
+        context,
+        label: l10n.deletingItems,
+        job: (progress) {
+          final completer = Completer<DeleteResult>();
+          bloc.add(
+            DeletePaths(paths, progress: progress, completer: completer),
+          );
+          return completer.future;
+        },
+      );
+    } catch (_) {
+      // Logged by the bloc; reported as failed.
+    }
+    await controller.reload();
+    if (mounted && !quiet) {
+      showDeleteResult(context, result, count: paths.length);
+    }
+  }
+
+  /// Opens the Trash page; reloads this folder when it closes, as items may
+  /// have been restored into it.
+  Future<void> openTrash() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const TrashPage()),
+    );
+    if (mounted) await controller.reload();
   }
 }

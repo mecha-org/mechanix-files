@@ -36,7 +36,7 @@ void main() {
       fs.directory(AppPaths.homeDir).createSync(recursive: true);
       fs.directory(AppPaths.downloadsDir).createSync(recursive: true);
       fs.directory(AppPaths.documentsDir).createSync(recursive: true);
-      fs.directory(AppPaths.trashDir).createSync(recursive: true);
+      fs.directory(AppPaths.trashFilesDir).createSync(recursive: true);
       AppFileSystem.instance = fs;
       SharedPreferences.setMockInitialValues({});
     });
@@ -97,10 +97,7 @@ void main() {
       await tester.pumpAndSettle(); // Selection mode active
 
       // Check for the presence of the selection bottom bar
-      expect(
-        find.byKey(const ValueKey('selection_actions')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('selection_actions')), findsOneWidget);
 
       // Close/cancel selection mode
       await tester.tap(find.byIcon(Icons.close).last);
@@ -129,8 +126,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1000));
 
       // Folder is created on disk
-      final newFolderPath =
-          '${state.controller.getCurrentPath}/$newFolderName';
+      final newFolderPath = '${state.controller.getCurrentPath}/$newFolderName';
       expect(fs.directory(newFolderPath).existsSync(), isTrue);
 
       // --- Action 4: Info ---

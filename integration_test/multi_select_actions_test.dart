@@ -79,7 +79,7 @@ void main() {
       fs.directory(AppPaths.homeDir).createSync(recursive: true);
       fs.directory(AppPaths.downloadsDir).createSync(recursive: true);
       fs.directory(AppPaths.documentsDir).createSync(recursive: true);
-      fs.directory(AppPaths.trashDir).createSync(recursive: true);
+      fs.directory(AppPaths.trashFilesDir).createSync(recursive: true);
 
       fs.directory(srcPath1).createSync(recursive: true);
       fs.directory(srcPath2).createSync(recursive: true);
@@ -340,23 +340,23 @@ void main() {
         expect(fs.directory(srcPath1).existsSync(), isFalse);
         expect(fs.directory(srcPath2).existsSync(), isFalse);
         expect(
-          fs.directory('${AppPaths.trashDir}/$testItemName1').existsSync(),
+          fs.directory('${AppPaths.trashFilesDir}/$testItemName1').existsSync(),
           isTrue,
         );
         expect(
-          fs.directory('${AppPaths.trashDir}/$testItemName2').existsSync(),
+          fs.directory('${AppPaths.trashFilesDir}/$testItemName2').existsSync(),
           isTrue,
         );
 
         // Reset filesystem state
-        if (fs.directory('${AppPaths.trashDir}/$testItemName1').existsSync()) {
+        if (fs.directory('${AppPaths.trashFilesDir}/$testItemName1').existsSync()) {
           fs
-              .directory('${AppPaths.trashDir}/$testItemName1')
+              .directory('${AppPaths.trashFilesDir}/$testItemName1')
               .deleteSync(recursive: true);
         }
-        if (fs.directory('${AppPaths.trashDir}/$testItemName2').existsSync()) {
+        if (fs.directory('${AppPaths.trashFilesDir}/$testItemName2').existsSync()) {
           fs
-              .directory('${AppPaths.trashDir}/$testItemName2')
+              .directory('${AppPaths.trashFilesDir}/$testItemName2')
               .deleteSync(recursive: true);
         }
         if (!fs.directory(srcPath1).existsSync()) {

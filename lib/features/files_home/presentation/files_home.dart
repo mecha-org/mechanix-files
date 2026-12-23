@@ -15,6 +15,9 @@ import 'package:mechanix_files/features/files_home/data/location_stats.dart';
 import 'package:mechanix_files/features/files_home/data/udisks_service.dart';
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
 import 'package:mechanix_files/features/recents/presentation/recent_files.dart';
+import 'package:mechanix_files/features/trash/bloc/trash_bloc.dart';
+import 'package:mechanix_files/features/trash/bloc/trash_event.dart';
+import 'package:mechanix_files/features/trash/bloc/trash_state.dart';
 import 'package:mechanix_files/features/trash/presentation/trash.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -39,7 +42,6 @@ class FileHomePageState extends State<FileHomePage> {
 
   List<RemovableDrive> _drives = const [];
   final Map<String, LocationStats> _driveStats = {};
-  LocationStats? _trashStats;
 
   /// Reports USB drives and phones as they connect, disconnect or change.
   final _deviceMonitor = DeviceMonitor();
@@ -59,11 +61,21 @@ class FileHomePageState extends State<FileHomePage> {
   /// A refresh asked for while a read was running: done right after it.
   bool _readAgain = false;
 
+  /// Whether the last read came from udisks. Drive ids differ between
+  /// udisks and /proc/mounts, so connects and removals are only reported
+  /// between two reads from the same source.
+  bool? _lastReadFromUdisks;
+
+  /// USB drives ejected here; their removal needs no snackbar.
+  final Set<String> _ejectedIds = {};
+
   @override
   void initState() {
     super.initState();
     _handleAutoNavigation();
-    _refreshStats();
+    _refreshDrives(force: true);
+    // The Trash tile's count and size come from the trash bloc.
+    context.read<TrashBloc>().add(LoadTrash());
     _startDeviceMonitor();
   }
 
@@ -90,16 +102,6 @@ class FileHomePageState extends State<FileHomePage> {
       _followUpRead = Timer(_followUpDelay, () => _refreshDrives(force: true));
     });
     await _deviceMonitor.start();
-  }
-
-  /// Reloads the item counts and sizes shown under USB drives and Trash.
-  Future<void> _refreshStats() async {
-    await Future.wait([_refreshDrives(force: true), _refreshTrash()]);
-  }
-
-  Future<void> _refreshTrash() async {
-    final stats = await trashStats();
-    if (mounted) setState(() => _trashStats = stats);
   }
 
   /// Rereads drives and phones; stats only if the list changed or [force].
@@ -132,7 +134,16 @@ class FileHomePageState extends State<FileHomePage> {
         drives.any((drive) => !_drives.contains(drive));
     if (!mounted) return;
 
+    final fromUdisks = _udisks.isAvailable;
+    // Not on the first read: drives plugged in before the app started.
+    if (_lastReadFromUdisks == fromUdisks) {
+      _reportUsbChanges(_usbIds(_drives), _usbIds(drives));
+    }
+    _lastReadFromUdisks = fromUdisks;
+
     if (changed) {
+      // Lists the trashes of drives plugged in, drops those removed.
+      context.read<TrashBloc>().add(LoadTrash());
       setState(() {
         _drives = drives;
         _driveStats.removeWhere(
@@ -150,6 +161,34 @@ class FileHomePageState extends State<FileHomePage> {
       if (!mounted || !_drives.contains(drive)) continue;
       setState(() => _driveStats[drive.id] = stats);
     }
+  }
+
+  static Set<String> _usbIds(List<RemovableDrive> drives) => {
+    for (final drive in drives)
+      if (drive.kind == DriveKind.usb) drive.id,
+  };
+
+  /// "USB drive connected" or "USB drive removed", with OK, as in the
+  /// design. Mounting a connected drive changes nothing here.
+  void _reportUsbChanges(Set<String> before, Set<String> now) {
+    final removed = before.difference(now).difference(_ejectedIds);
+    _ejectedIds.removeAll(before.difference(now));
+    final added = now.difference(before);
+    final l10n = AppLocalizations.of(context)!;
+    final text =
+        removed.isNotEmpty
+            ? l10n.usbDriveRemoved
+            : added.isNotEmpty
+            ? l10n.usbDriveConnected
+            : null;
+    if (text == null) return;
+    showAppSnackbar(
+      context,
+      text,
+      actionLabel: l10n.ok.toUpperCase(),
+      // The action closes the snackbar; nothing else to do.
+      onAction: () {},
+    );
   }
 
   /// Opens a drive.
@@ -198,9 +237,11 @@ class FileHomePageState extends State<FileHomePage> {
     final l10n = AppLocalizations.of(context)!;
 
     try {
+      _ejectedIds.add(drive.id);
       await _udisks.eject(volume);
       if (mounted) showAppSnackbar(context, l10n.ejected(drive.name));
     } catch (e) {
+      _ejectedIds.remove(drive.id);
       AppLogger.e('Ejecting ${drive.name}: $e');
       if (mounted) showAppSnackbar(context, l10n.ejectFailed(drive.name));
     }
@@ -356,20 +397,32 @@ class FileHomePageState extends State<FileHomePage> {
 
                   MechanixList(
                     children: [
-                      _LocationTile(
-                        key: const ValueKey('location_trash'),
-                        icon: FileIcons.trash,
-                        label: l10n.trash,
-                        supportingText: _statsText(l10n, _trashStats),
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const TrashPage(),
+                      // Follows items trashed, restored or deleted anywhere.
+                      BlocSelector<
+                        TrashBloc,
+                        TrashState,
+                        ({int count, int? size})
+                      >(
+                        selector:
+                            (state) =>
+                                (count: state.entries.length, size: state.size),
+                        builder:
+                            (context, trash) => _LocationTile(
+                              key: const ValueKey('location_trash'),
+                              icon: FileIcons.trash,
+                              label: l10n.trash,
+                              supportingText: _trashText(l10n, trash.count, trash.size),
+                              onTap: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const TrashPage(),
+                                  ),
+                                );
+                                // Restoring may have changed a drive.
+                                _refreshDrives(force: true);
+                              },
                             ),
-                          );
-                          _refreshStats();
-                        },
                       ),
                     ],
                   ),
@@ -409,6 +462,12 @@ class FileHomePageState extends State<FileHomePage> {
     );
   }
 
+  /// "5 items · 56 MB", or nothing until the size is known.
+  String? _trashText(AppLocalizations l10n, int count, int? size) {
+    if (size == null) return null;
+    return l10n.itemCountWithSize(count, formatBytesDecimal(size));
+  }
+
   /// Opens [path] in the explorer, creating it if missing.
   Future<void> _openLocation(String path) async {
     final dir = AppFileSystem.instance.directory(path);
@@ -425,7 +484,7 @@ class FileHomePageState extends State<FileHomePage> {
       context,
       MaterialPageRoute(builder: (_) => FileExplorerPage(startPath: path)),
     );
-    _refreshStats();
+    _refreshDrives(force: true);
   }
 
   void onTap(BuildContext context, String path, String title) {

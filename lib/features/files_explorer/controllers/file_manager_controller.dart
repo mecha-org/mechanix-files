@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' hide File, Directory, FileSystemEntity, FileSystemException;
 import 'package:file/file.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
@@ -30,6 +31,14 @@ class FileManagerController {
   SortBy get sortedBy => _sort.value;
 
   bool showHiddenFiles = false;
+
+  /// Watch (inotify) on the open folder, so changes by other programs show.
+  StreamSubscription<FileSystemEvent>? _folderWatch;
+  String? _watchedPath;
+  Timer? _changeTimer;
+
+  /// Reload this long after the last change, once per burst.
+  static const _changeDelay = Duration(milliseconds: 300);
 
   void _updatePath(String path) {
     if (_path.value.isNotEmpty) {
@@ -160,11 +169,50 @@ class FileManagerController {
       _allEntities.addAll(contents);
       _visibleCount = _visibleCounts[entity.path] ?? _pageSize;
       _applyFilter();
+      _watchFolder(entity.path);
     } catch (e, st) {
       AppLogger.e('Error loading directory ${entity.path}: $e\n$st');
 
       paginatedEntities.value = [];
+      _stopWatching();
     }
+  }
+
+  /// Watches [path] (only its own entries, not subfolders) and stops
+  /// watching the previous folder.
+  void _watchFolder(String path) {
+    if (_watchedPath == path && _folderWatch != null) return;
+    _stopWatching();
+    _watchedPath = path;
+    try {
+      _folderWatch = AppFileSystem.instance.directory(path).watch().listen(
+        (_) => _onFolderChanged(),
+        onError: (Object e) {
+          AppLogger.e('Watching $path: $e');
+          _stopWatching();
+        },
+        // The folder was deleted or its drive unmounted.
+        onDone: () {
+          if (_watchedPath == path) _folderWatch = null;
+        },
+      );
+    } on UnsupportedError {
+      // In-memory file systems (tests) can't be watched.
+    } on FileSystemException catch (e) {
+      AppLogger.e('Watching $path: $e');
+    }
+  }
+
+  void _onFolderChanged() {
+    _changeTimer?.cancel();
+    _changeTimer = Timer(_changeDelay, reload);
+  }
+
+  void _stopWatching() {
+    _changeTimer?.cancel();
+    _folderWatch?.cancel();
+    _folderWatch = null;
+    _watchedPath = null;
   }
 
   /// Load next page of files and emit via StreamController
@@ -308,6 +356,7 @@ class FileManagerController {
 
   /// Dispose FileManagerController
   void dispose() {
+    _stopWatching();
     _path.dispose();
     paginatedEntities.dispose();
     titleNotifier.dispose();

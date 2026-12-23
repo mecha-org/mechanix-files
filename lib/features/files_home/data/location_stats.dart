@@ -1,9 +1,7 @@
 import 'dart:io' as io;
 
-import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/app_logger.dart';
 import 'package:mechanix_files/features/files_home/data/udisks_service.dart';
-import 'package:mechanix_files/features/trash/services/trash_path_service.dart';
 import 'package:path/path.dart' as p;
 
 /// How many items a location holds and how much space they take.
@@ -239,32 +237,6 @@ Future<bool> phoneHasStorages(RemovableDrive phone) async {
   } catch (e) {
     AppLogger.e('Listing ${phone.path}: $e');
     return false;
-  }
-}
-
-/// Items in Trash and their total size.
-Future<LocationStats> trashStats() async {
-  try {
-    final fs = AppFileSystem.instance;
-    await TrashPathsService.init(fs);
-    final dir = TrashPathsService.trashFilesDir;
-
-    var itemCount = 0;
-    await for (final _ in dir.list()) {
-      itemCount++;
-    }
-
-    var bytes = 0;
-    await for (final entity in dir.list(recursive: true, followLinks: false)) {
-      if (entity is! io.Directory) {
-        bytes += (await entity.stat()).size;
-      }
-    }
-
-    return LocationStats(itemCount: itemCount, bytes: bytes);
-  } catch (e) {
-    AppLogger.e('Reading Trash: $e');
-    return const LocationStats(itemCount: 0, bytes: 0);
   }
 }
 

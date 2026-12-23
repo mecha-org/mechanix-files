@@ -200,7 +200,11 @@ class _MultiselectActionsMenuState extends State<MultiselectActionsMenu> {
                     ),
                     item(
                       icon: FileIcons.delete,
-                      label: l10n.moveToTrash,
+                      // No trash on a phone: delete files permanently, as in GNOME.
+                      label:
+                          state.canTrashNotifier.value
+                              ? l10n.moveToTrash
+                              : l10n.deletePermanently,
                       enabled: hasSelection,
                       onTap: () {
                         close();

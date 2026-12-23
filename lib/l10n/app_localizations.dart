@@ -154,6 +154,24 @@ abstract class AppLocalizations {
   /// **'USB drive'**
   String get usbDrive;
 
+  /// No description provided for @usbDriveConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'USB drive connected'**
+  String get usbDriveConnected;
+
+  /// No description provided for @usbDriveRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'USB drive removed'**
+  String get usbDriveRemoved;
+
+  /// No description provided for @ok.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
   /// No description provided for @allowFileTransfer.
   ///
   /// In en, this message translates to:
@@ -736,11 +754,149 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Moved to trash} other{{count} items moved to trash}}'**
   String itemsMovedToTrash(int count);
 
+  /// No description provided for @itemsNotMovedToTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Couldn\'t move to trash} other{Couldn\'t move {count} items to trash}}'**
+  String itemsNotMovedToTrash(int count);
+
   /// No description provided for @openTrash.
   ///
   /// In en, this message translates to:
   /// **'Open trash'**
   String get openTrash;
+
+  /// No description provided for @restore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get restore;
+
+  /// No description provided for @trashIsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash is empty'**
+  String get trashIsEmpty;
+
+  /// No description provided for @itemsRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Restored} other{{count} items restored}}'**
+  String itemsRestored(int count);
+
+  /// No description provided for @itemsNotRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Couldn\'t restore} other{Couldn\'t restore {count} items}}'**
+  String itemsNotRestored(int count);
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @deletePermanently.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get deletePermanently;
+
+  /// No description provided for @deleteNamedItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String deleteNamedItem(String name);
+
+  /// No description provided for @cannotBeUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone.'**
+  String get cannotBeUndone;
+
+  /// No description provided for @fileWillBeDeletedPermanently.
+  ///
+  /// In en, this message translates to:
+  /// **'This file will be deleted permanently.'**
+  String get fileWillBeDeletedPermanently;
+
+  /// No description provided for @folderWillBeDeletedPermanently.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder will be deleted permanently.'**
+  String get folderWillBeDeletedPermanently;
+
+  /// No description provided for @selectedWillBeDeletedPermanently.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected files will be deleted permanently.'**
+  String get selectedWillBeDeletedPermanently;
+
+  /// No description provided for @deleteCountItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} items?'**
+  String deleteCountItems(int count);
+
+  /// No description provided for @emptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty trash'**
+  String get emptyTrash;
+
+  /// No description provided for @deletingItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting · {done} of {total}'**
+  String deletingItems(int done, int total);
+
+  /// No description provided for @cantTrashNamedItem.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” can\'t be moved to trash. Delete it permanently?'**
+  String cantTrashNamedItem(String name);
+
+  /// No description provided for @cantTrashCountItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items can\'t be moved to trash. Delete them permanently?'**
+  String cantTrashCountItems(int count);
+
+  /// No description provided for @emptyingTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Emptying trash · {done} of {total}'**
+  String emptyingTrash(int done, int total);
+
+  /// No description provided for @emptyTrashQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty trash?'**
+  String get emptyTrashQuestion;
+
+  /// No description provided for @emptyTrashMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'All items in the trash will be permanently deleted'**
+  String get emptyTrashMessage;
+
+  /// No description provided for @itemsDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deleted permanently} other{{count} items deleted permanently}}'**
+  String itemsDeleted(int count);
+
+  /// No description provided for @itemsNotDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Couldn\'t delete} other{Couldn\'t delete {count} items}}'**
+  String itemsNotDeleted(int count);
+
+  /// No description provided for @unknownLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown location'**
+  String get unknownLocation;
 
   /// No description provided for @enterPassword.
   ///

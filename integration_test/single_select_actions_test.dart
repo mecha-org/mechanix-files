@@ -65,7 +65,7 @@ void main() {
     fs.directory(AppPaths.homeDir).createSync(recursive: true);
     fs.directory(AppPaths.downloadsDir).createSync(recursive: true);
     fs.directory(AppPaths.documentsDir).createSync(recursive: true);
-    fs.directory(AppPaths.trashDir).createSync(recursive: true);
+    fs.directory(AppPaths.trashFilesDir).createSync(recursive: true);
 
     fs.directory(srcPath).createSync(recursive: true);
   });
@@ -333,7 +333,7 @@ void main() {
         // Verify item deleted from documents and is in trash
         expect(fs.directory(srcPath).existsSync(), isFalse);
         expect(
-          fs.directory('${AppPaths.trashDir}/$testItemName').existsSync(),
+          fs.directory('${AppPaths.trashFilesDir}/$testItemName').existsSync(),
           isTrue,
         );
 
@@ -341,9 +341,9 @@ void main() {
         expect(findItemTile(testItemName), findsNothing);
 
         // Reset filesystem state
-        if (fs.directory('${AppPaths.trashDir}/$testItemName').existsSync()) {
+        if (fs.directory('${AppPaths.trashFilesDir}/$testItemName').existsSync()) {
           fs
-              .directory('${AppPaths.trashDir}/$testItemName')
+              .directory('${AppPaths.trashFilesDir}/$testItemName')
               .deleteSync(recursive: true);
         }
         if (!fs.directory(srcPath).existsSync()) {

@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:mechanix_files/core/utils/middle_ellipsis.dart';
 import 'package:mechanix_files/core/constants/icons.dart';
-import 'package:mechanix_files/core/constants/path_constants.dart';
 import 'package:mechanix_files/core/services/open_with_service.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/commons.dart' as utils;
@@ -11,7 +10,8 @@ import 'package:mechanix_files/features/files_explorer/controllers/file_manager_
 import 'package:mechanix_files/features/files_explorer/presentation/commons.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
-import 'package:mechanix_files/features/trash/services/trash_path_service.dart';
+import 'package:mechanix_files/features/trash/services/trash_locations.dart';
+import 'package:mechanix_files/features/trash/services/trash_system.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -138,108 +138,113 @@ class SingleSelectActionsMenu extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                  /// Copy, Cut, New folder with this item, Move to
-                  item(
-                    icon: asset(FileIcons.copy),
-                    label: l10n.copy,
-                    onTap: () {
-                      close();
-                      state.handleCopy([path]);
-                    },
-                  ),
-                  item(
-                    key: const ValueKey('single_select_cut'),
-                    icon: const Icon(Icons.content_cut, size: 24),
-                    label: l10n.cut,
-                    onTap: () {
-                      close();
-                      state.handleCut([path]);
-                    },
-                  ),
-                  item(
-                    icon: asset(FileIcons.createFolder),
-                    label: l10n.newFolderWithSingleItem,
-                    onTap: () {
-                      close();
-                      state.handleCreateFolderWithItems(path);
-                    },
-                  ),
-                  item(
-                    icon: asset(FileIcons.move),
-                    label: l10n.moveTo,
-                    onTap: () {
-                      close();
-                      state.handleMoveWithPicker([path]);
-                    },
-                  ),
-                  if (!inTrash)
+                    /// Copy, Cut, New folder with this item, Move to
                     item(
-                      key: const ValueKey('single_select_compress'),
-                      icon: asset(FileIcons.archiveFile),
-                      label: l10n.compress,
+                      icon: asset(FileIcons.copy),
+                      label: l10n.copy,
                       onTap: () {
                         close();
-                        state.handleCompress([path]);
+                        state.handleCopy([path]);
                       },
                     ),
-
-                  /// Open with (files only): the portal's app chooser over D-Bus.
-                  if (isFile) ...[
-                    divider(),
                     item(
-                      key: const ValueKey('single_select_open_with'),
-                      icon: const Icon(Icons.open_in_new, size: 24),
-                      label: l10n.openWith,
-                      onTap: () async {
+                      key: const ValueKey('single_select_cut'),
+                      icon: const Icon(Icons.content_cut, size: 24),
+                      label: l10n.cut,
+                      onTap: () {
                         close();
-                        final result = await OpenWithService.openWith(path);
-                        if (result != OpenWithResult.failed || !state.mounted) return;
-
-                        // No other app: use the app's own preview when it has one.
-                        if (hasInAppPreview(path)) {
-                          handleFileTap(
-                            state.context,
-                            fs.file(path),
-                            path,
-                            false,
-                            state,
-                            controller,
-                            tryDefaultApp: false,
-                          );
-                        } else {
-                          showAppSnackbar(state.context, l10n.cannotOpenFile);
-                        }
+                        state.handleCut([path]);
                       },
                     ),
-                  ],
+                    item(
+                      icon: asset(FileIcons.createFolder),
+                      label: l10n.newFolderWithSingleItem,
+                      onTap: () {
+                        close();
+                        state.handleCreateFolderWithItems(path);
+                      },
+                    ),
+                    item(
+                      icon: asset(FileIcons.move),
+                      label: l10n.moveTo,
+                      onTap: () {
+                        close();
+                        state.handleMoveWithPicker([path]);
+                      },
+                    ),
+                    if (!inTrash)
+                      item(
+                        key: const ValueKey('single_select_compress'),
+                        icon: asset(FileIcons.archiveFile),
+                        label: l10n.compress,
+                        onTap: () {
+                          close();
+                          state.handleCompress([path]);
+                        },
+                      ),
 
-                  divider(),
+                    /// Open with (files only): the portal's app chooser over D-Bus.
+                    if (isFile) ...[
+                      divider(),
+                      item(
+                        key: const ValueKey('single_select_open_with'),
+                        icon: const Icon(Icons.open_in_new, size: 24),
+                        label: l10n.openWith,
+                        onTap: () async {
+                          close();
+                          final result = await OpenWithService.openWith(path);
+                          if (result != OpenWithResult.failed || !state.mounted)
+                            return;
 
-                  /// Rename, Info, Move to trash
-                  item(
-                    icon: asset(FileIcons.rename),
-                    label: l10n.rename,
-                    onTap: () {
-                      close();
-                      state.showRenameSheet(initialName: fileItem.name);
-                    },
-                  ),
-                  item(
-                    icon: asset(FileIcons.info),
-                    label: l10n.fileInfo,
-                    onTap: () {
-                      close();
-                      state.showInfo(path);
-                    },
-                  ),
-                  item(
-                    icon: asset(FileIcons.delete),
-                    label: l10n.moveToTrash,
-                    onTap: () {
-                      close();
-                      state.handleMoveToTrash();
-                    },
-                  ),
+                          // No other app: use the app's own preview when it has one.
+                          if (hasInAppPreview(path)) {
+                            handleFileTap(
+                              state.context,
+                              fs.file(path),
+                              path,
+                              false,
+                              state,
+                              controller,
+                              tryDefaultApp: false,
+                            );
+                          } else {
+                            showAppSnackbar(state.context, l10n.cannotOpenFile);
+                          }
+                        },
+                      ),
+                    ],
+
+                    divider(),
+
+                    /// Rename, Info, Move to trash
+                    item(
+                      icon: asset(FileIcons.rename),
+                      label: l10n.rename,
+                      onTap: () {
+                        close();
+                        state.showRenameSheet(initialName: fileItem.name);
+                      },
+                    ),
+                    item(
+                      icon: asset(FileIcons.info),
+                      label: l10n.fileInfo,
+                      onTap: () {
+                        close();
+                        state.showInfo(path);
+                      },
+                    ),
+                    item(
+                      icon: asset(FileIcons.delete),
+                      // No trash on a phone: delete files permanently, as in GNOME.
+                      label:
+                          state.canTrashNotifier.value
+                              ? l10n.moveToTrash
+                              : l10n.deletePermanently,
+                      onTap: () {
+                        close();
+                        state.handleMoveToTrash();
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -252,16 +257,8 @@ class SingleSelectActionsMenu extends StatelessWidget {
 }
 
 /// Whether [path] is inside the trash, where Compress isn't offered.
-bool _isInTrash(String path) {
-  String trashRoot;
-  try {
-    trashRoot = TrashPathsService.trashBaseDir.path;
-  } catch (_) {
-    // Not initialised yet (e.g. in tests).
-    trashRoot = p.dirname(AppPaths.trashDir);
-  }
-  return p.isWithin(trashRoot, path);
-}
+bool _isInTrash(String path) =>
+    TrashLocations.isTrashPath(path, dataHome: LocalTrashSystem().dataHome);
 
 /// Opens the menu for [path].
 void showSingleSelectActionsSheet(

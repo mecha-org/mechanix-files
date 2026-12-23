@@ -39,6 +39,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usbDrive => 'USB drive';
 
   @override
+  String get usbDriveConnected => 'USB drive connected';
+
+  @override
+  String get usbDriveRemoved => 'USB drive removed';
+
+  @override
+  String get ok => 'OK';
+
+  @override
   String get allowFileTransfer => 'Allow file transfer in its USB settings.';
 
   @override
@@ -434,7 +443,132 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String itemsNotMovedToTrash(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Couldn\'t move $count items to trash',
+      one: 'Couldn\'t move to trash',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get openTrash => 'Open trash';
+
+  @override
+  String get restore => 'Restore';
+
+  @override
+  String get trashIsEmpty => 'Trash is empty';
+
+  @override
+  String itemsRestored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items restored',
+      one: 'Restored',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String itemsNotRestored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Couldn\'t restore $count items',
+      one: 'Couldn\'t restore',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String get deletePermanently => 'Delete permanently';
+
+  @override
+  String deleteNamedItem(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String get cannotBeUndone => 'This can\'t be undone.';
+
+  @override
+  String get fileWillBeDeletedPermanently =>
+      'This file will be deleted permanently.';
+
+  @override
+  String get folderWillBeDeletedPermanently =>
+      'This folder will be deleted permanently.';
+
+  @override
+  String get selectedWillBeDeletedPermanently =>
+      'Selected files will be deleted permanently.';
+
+  @override
+  String deleteCountItems(int count) {
+    return 'Delete $count items?';
+  }
+
+  @override
+  String get emptyTrash => 'Empty trash';
+
+  @override
+  String deletingItems(int done, int total) {
+    return 'Deleting · $done of $total';
+  }
+
+  @override
+  String cantTrashNamedItem(String name) {
+    return '“$name” can\'t be moved to trash. Delete it permanently?';
+  }
+
+  @override
+  String cantTrashCountItems(int count) {
+    return '$count items can\'t be moved to trash. Delete them permanently?';
+  }
+
+  @override
+  String emptyingTrash(int done, int total) {
+    return 'Emptying trash · $done of $total';
+  }
+
+  @override
+  String get emptyTrashQuestion => 'Empty trash?';
+
+  @override
+  String get emptyTrashMessage =>
+      'All items in the trash will be permanently deleted';
+
+  @override
+  String itemsDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items deleted permanently',
+      one: 'Deleted permanently',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String itemsNotDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Couldn\'t delete $count items',
+      one: 'Couldn\'t delete',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unknownLocation => 'Unknown location';
 
   @override
   String get enterPassword => 'Enter password';
