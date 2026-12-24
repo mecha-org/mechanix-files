@@ -277,6 +277,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openWith => 'Open with';
 
   @override
+  String get removeFromRecent => 'Remove from Recent';
+
+  @override
   String get cannotOpenFile => 'No app can open this file';
 
   @override

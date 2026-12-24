@@ -4,6 +4,7 @@ import 'package:mechanix_files/features/recents/blocs/recent_file_event.dart';
 import 'package:mechanix_files/features/recents/blocs/recent_file_state.dart';
 import 'package:mechanix_files/features/recents/blocs/recent_files_bloc.dart';
 import 'package:mechanix_files/features/recents/presentation/list_view.dart';
+import 'package:mechanix_files/features/recents/presentation/recent_file_sheet.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -45,8 +46,10 @@ class RecentFilesExplorerPageState extends State<RecentFilesExplorerPage> {
         backgroundColor: Colors.transparent,
         leading: MechanixIconButton.standard(
           key: const ValueKey('recent_back_button'),
-          type: IconButtonType.rounded,
-          icon: const ImageIcon(AssetImage(FileIcons.back)),
+          icon: ImageIcon(
+            const AssetImage(FileIcons.back),
+            color: colorScheme.onSurface,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -59,11 +62,12 @@ class RecentFilesExplorerPageState extends State<RecentFilesExplorerPage> {
 
       body: BlocBuilder<RecentFilesBloc, RecentFileState>(
         builder: (context, state) {
-          if (state.loading) {
+          // Only before the first list; later reloads keep the list shown.
+          if (state.loading && state.files.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final files = state.fileSystemList;
+          final files = state.files;
 
           if (files.isEmpty) {
             return Center(
@@ -77,11 +81,14 @@ class RecentFilesExplorerPageState extends State<RecentFilesExplorerPage> {
           }
 
           return RecentFilesList(
-            filesList: files,
+            files: files,
             scrollController: _scrollController,
             onTap: (fullPath) {
               handleTap(context, fullPath, this);
             },
+            onOpenMenu:
+                (fullPath) =>
+                    showRecentFileSheet(context, path: fullPath, state: this),
           );
         },
       ),

@@ -1224,7 +1224,7 @@ packages:
     description:
       path: widgets
       ref: pre-release
-      resolved-ref: "9e3ba70cec9523d129dc9e627bdc57a096ecccd3"
+      resolved-ref: "8ad237b05f4df33b6bc6613a7446b625cd99972a"
       url: "https://github.com/mecha-org/mechanix.dart.git"
     source: git
     version: "0.0.1"

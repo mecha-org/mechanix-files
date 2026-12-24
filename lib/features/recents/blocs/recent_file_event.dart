@@ -11,3 +11,12 @@ class AddToRecentFiles extends RecentFilesEvent {
   final String path;
   AddToRecentFiles(this.path);
 }
+
+/// Takes a file off the Recent list; the file itself is untouched.
+class RemoveFromRecentFiles extends RecentFilesEvent {
+  final String path;
+  RemoveFromRecentFiles(this.path);
+
+  @override
+  List<Object?> get props => [path];
+}

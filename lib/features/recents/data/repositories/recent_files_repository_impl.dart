@@ -37,15 +37,31 @@ class RecentFilesRepositoryImpl extends RecentFilesRepository {
             ..removeWhere((item) => item.path == path)
             ..insert(0, RecentFile(path: path, openedAt: DateTime.now()));
 
-      final kept = items.take(AppLimits.recentFilesCount).toList();
-      await prefs.setString(
-        _recentFilesKey,
-        jsonEncode(kept.map((item) => item.toJson()).toList()),
-      );
+      await _save(prefs, items.take(AppLimits.recentFilesCount).toList());
     } catch (e) {
       AppLogger.e('Failed to save recent file: $e');
     }
   }
+
+  @override
+  Future<bool> removeRecentFile(String path) async {
+    try {
+      final prefs = await _preferences();
+      final items = _decode(prefs.getString(_recentFilesKey))
+        ..removeWhere((item) => item.path == path);
+      return await _save(prefs, items);
+    } catch (e) {
+      AppLogger.e('Failed to remove recent file: $e');
+      return false;
+    }
+  }
+
+  /// False if shared preferences didn't save it.
+  Future<bool> _save(SharedPreferences prefs, List<RecentFile> items) =>
+      prefs.setString(
+        _recentFilesKey,
+        jsonEncode(items.map((item) => item.toJson()).toList()),
+      );
 
   /// Saved JSON to a list; skips entries that can't be read.
   List<RecentFile> _decode(String? json) {

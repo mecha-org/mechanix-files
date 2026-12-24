@@ -284,14 +284,15 @@ class TrashPageState extends State<TrashPage> {
               _selecting
                   ? MechanixIconButton.standard(
                     key: const ValueKey('trash_close_selection_button'),
-                    type: IconButtonType.rounded,
                     icon: Icon(Icons.close, color: colorScheme.onSurface),
                     onPressed: _clearSelection,
                   )
                   : MechanixIconButton.standard(
                     key: const ValueKey('trash_back_button'),
-                    type: IconButtonType.rounded,
-                    icon: const ImageIcon(AssetImage(FileIcons.back)),
+                    icon: ImageIcon(
+                      const AssetImage(FileIcons.back),
+                      color: colorScheme.onSurface,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
           title: Text(

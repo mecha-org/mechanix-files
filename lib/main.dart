@@ -60,7 +60,6 @@ void main() {
             create:
                 (context) => RecentFilesBloc(
                   recentFilesRepository: context.read<RecentFilesRepository>(),
-                  appSettingsRepository: context.read<AppSettingsRepository>(),
                 )..add(LoadRecentFiles()),
           ),
           BlocProvider(

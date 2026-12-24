@@ -135,5 +135,17 @@ void main() {
 
       expect(await repo.getRecentFiles(), isEmpty);
     });
+
+    test('removes a file from the list, keeping the rest', () async {
+      final now = DateTime.now();
+      _seed([
+        RecentFile(path: '/a.txt', openedAt: now),
+        RecentFile(path: '/b.txt', openedAt: now),
+      ]);
+
+      expect(await repo.removeRecentFile('/a.txt'), true);
+
+      expect((await _stored()).map((file) => file.path), ['/b.txt']);
+    });
   });
 }

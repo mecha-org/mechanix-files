@@ -166,6 +166,7 @@
   "copyTo" : "Copy to",
   "moveTo" : "Move to",
   "openWith": "Open with",
+  "removeFromRecent": "Remove from Recent",
   "cannotOpenFile": "No app can open this file",
   "copyingItems": "{count, plural, =1{Copying 1 item · {percent}%} other{Copying {count} items · {percent}%}}",
   "@copyingItems": {

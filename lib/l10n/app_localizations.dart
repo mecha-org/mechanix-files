@@ -562,6 +562,12 @@ abstract class AppLocalizations {
   /// **'Open with'**
   String get openWith;
 
+  /// No description provided for @removeFromRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Recent'**
+  String get removeFromRecent;
+
   /// No description provided for @cannotOpenFile.
   ///
   /// In en, this message translates to:
