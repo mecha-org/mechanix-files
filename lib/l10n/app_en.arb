@@ -511,6 +511,11 @@
       }
     }
   },
+  "mountFailedDamaged": "It needs repair, or its format isn't supported. Check it on another computer.",
+  "mountFailedNotAllowed": "You don't have permission to open it.",
+  "mountFailedNoFiles": "It has no files to open.",
+  "mountFailedOther": "Try unplugging it and plugging it in again.",
+  "cantBeOpened": "Can't be opened",
   "ejected": "{name} can be removed",
   "@ejected": {
     "placeholders": {

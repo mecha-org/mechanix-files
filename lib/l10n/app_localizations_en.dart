@@ -733,6 +733,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get mountFailedDamaged =>
+      'It needs repair, or its format isn\'t supported. Check it on another computer.';
+
+  @override
+  String get mountFailedNotAllowed => 'You don\'t have permission to open it.';
+
+  @override
+  String get mountFailedNoFiles => 'It has no files to open.';
+
+  @override
+  String get mountFailedOther => 'Try unplugging it and plugging it in again.';
+
+  @override
+  String get cantBeOpened => 'Can\'t be opened';
+
+  @override
   String ejected(String name) {
     return '$name can be removed';
   }

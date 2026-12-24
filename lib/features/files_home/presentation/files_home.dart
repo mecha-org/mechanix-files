@@ -13,6 +13,7 @@ import 'package:mechanix_files/core/utils/snackbar.dart';
 import 'package:mechanix_files/features/files_home/data/device_monitor.dart';
 import 'package:mechanix_files/features/files_home/data/location_stats.dart';
 import 'package:mechanix_files/features/files_home/data/udisks_service.dart';
+import 'package:mechanix_files/features/files_home/presentation/drive_error_sheet.dart';
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
 import 'package:mechanix_files/features/recents/presentation/recent_files.dart';
 import 'package:mechanix_files/features/trash/bloc/trash_bloc.dart';
@@ -42,6 +43,9 @@ class FileHomePageState extends State<FileHomePage> {
 
   List<RemovableDrive> _drives = const [];
   final Map<String, LocationStats> _driveStats = {};
+
+  /// Drives that failed to mount, by id, until unplugged or mounted.
+  final Map<String, MountFailure> _mountFailures = {};
 
   /// Reports USB drives and phones as they connect, disconnect or change.
   final _deviceMonitor = DeviceMonitor();
@@ -149,6 +153,9 @@ class FileHomePageState extends State<FileHomePage> {
         _driveStats.removeWhere(
           (id, _) => !drives.any((drive) => drive.id == id),
         );
+        _mountFailures.removeWhere(
+          (id, _) => !drives.any((drive) => drive.id == id),
+        );
       });
     }
 
@@ -200,15 +207,21 @@ class FileHomePageState extends State<FileHomePage> {
         mountPoint = await _udisks.mount(volume);
       } catch (e) {
         AppLogger.e('Mounting ${drive.name}: $e');
-        if (mounted) {
-          showAppSnackbar(
-            context,
-            AppLocalizations.of(context)!.mountFailed(drive.name),
-          );
-        }
+        if (!mounted) return;
+        final failure = MountFailure.of(e);
+        setState(() => _mountFailures[drive.id] = failure);
+        final l10n = AppLocalizations.of(context)!;
+        // A sheet, not a snackbar: the user has to act (as on Android/iOS).
+        // The raw udisks error is only logged.
+        await showDriveErrorSheet(
+          context,
+          title: l10n.mountFailed(_driveLabel(l10n, drive)),
+          message: _mountFailureText(l10n, failure),
+        );
         return;
       }
       if (!mounted) return;
+      setState(() => _mountFailures.remove(drive.id));
       onTap(context, mountPoint, drive.name);
       return;
     }
@@ -229,6 +242,17 @@ class FileHomePageState extends State<FileHomePage> {
     if (!mounted) return;
     onTap(context, drive.path, drive.name);
   }
+
+  /// Why a drive couldn't be opened, in plain words.
+  static String _mountFailureText(
+    AppLocalizations l10n,
+    MountFailure failure,
+  ) => switch (failure) {
+    MountFailure.unsupportedOrDamaged => l10n.mountFailedDamaged,
+    MountFailure.notAuthorized => l10n.mountFailedNotAllowed,
+    MountFailure.noFilesystem => l10n.mountFailedNoFiles,
+    MountFailure.other => l10n.mountFailedOther,
+  };
 
   /// Unmounts and powers off a USB drive so it can be pulled out.
   Future<void> _ejectDrive(RemovableDrive drive) async {
@@ -445,7 +469,11 @@ class FileHomePageState extends State<FileHomePage> {
   /// "96 items · 14.2 GB", "Not mounted", or a hint for a phone that
   /// shares nothing.
   String? _driveText(AppLocalizations l10n, RemovableDrive drive) {
-    if (!drive.isMounted) return l10n.notMounted;
+    if (!drive.isMounted) {
+      return _mountFailures.containsKey(drive.id)
+          ? l10n.cantBeOpened
+          : l10n.notMounted;
+    }
     final stats = _driveStats[drive.id];
     if (drive.kind == DriveKind.phone && stats?.itemCount == 0) {
       return l10n.phoneNotSharing;

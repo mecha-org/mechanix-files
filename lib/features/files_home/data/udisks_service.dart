@@ -10,6 +10,42 @@ const _filesystemIface = 'org.freedesktop.UDisks2.Filesystem';
 const _driveIface = 'org.freedesktop.UDisks2.Drive';
 
 /// A USB drive's filesystem as udisks reports it.
+/// Why udisks couldn't mount a drive.
+enum MountFailure {
+  /// Unknown or damaged filesystem, e.g. NTFS left "dirty" by pulling the
+  /// drive out without ejecting it.
+  unsupportedOrDamaged,
+
+  /// Not allowed by the system's policy.
+  notAuthorized,
+
+  /// Nothing to mount (no filesystem on it).
+  noFilesystem,
+
+  other;
+
+  /// Reads the reason from a udisks error.
+  static MountFailure of(Object error) {
+    final text = error.toString().toLowerCase();
+    if (text.contains('notauthorized') || text.contains('not authorized')) {
+      return notAuthorized;
+    }
+    if (text.contains('wrong fs type') ||
+        text.contains('bad superblock') ||
+        text.contains('unknown filesystem type') ||
+        text.contains('volume is dirty') ||
+        text.contains('missing codepage or helper')) {
+      return unsupportedOrDamaged;
+    }
+    if (text.contains('notsupported') ||
+        text.contains('no filesystem') ||
+        text.contains('not a mountable filesystem')) {
+      return noFilesystem;
+    }
+    return other;
+  }
+}
+
 class UsbVolume {
   /// udisks block object, e.g. /org/freedesktop/UDisks2/block_devices/sdb1.
   final DBusObjectPath block;

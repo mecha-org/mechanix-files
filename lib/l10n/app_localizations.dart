@@ -1114,6 +1114,36 @@ abstract class AppLocalizations {
   /// **'Couldn\'t open {name}'**
   String mountFailed(String name);
 
+  /// No description provided for @mountFailedDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs repair, or its format isn\'t supported. Check it on another computer.'**
+  String get mountFailedDamaged;
+
+  /// No description provided for @mountFailedNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to open it.'**
+  String get mountFailedNotAllowed;
+
+  /// No description provided for @mountFailedNoFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'It has no files to open.'**
+  String get mountFailedNoFiles;
+
+  /// No description provided for @mountFailedOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Try unplugging it and plugging it in again.'**
+  String get mountFailedOther;
+
+  /// No description provided for @cantBeOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t be opened'**
+  String get cantBeOpened;
+
   /// No description provided for @ejected.
   ///
   /// In en, this message translates to:
