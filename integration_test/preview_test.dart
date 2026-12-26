@@ -1,10 +1,9 @@
-import 'package:ellipsized_text/ellipsized_text.dart';
+import 'package:mechanix_files/core/utils/middle_ellipsis.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mechanix_files/core/constants/icons.dart';
 import 'package:mechanix_files/core/constants/path_constants.dart';
-import 'package:mechanix_files/core/widgets/custom_icon_button.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/previews/presentation/audio.dart';
 import 'package:mechanix_files/features/previews/presentation/code_preview.dart';
@@ -16,6 +15,8 @@ import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:file/memory.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/main.dart' as app;
+import 'package:widgets/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -23,12 +24,12 @@ void main() {
   group('Preview Pages Integration Test', () {
     late MemoryFileSystem fs;
 
-    // Helper to find CustomIconButton by asset path
-    Finder findCustomIconButtonByAsset(String assetPath) {
+    // Helper to find a MechanixIconButton by its asset icon
+    Finder findIconButtonByAsset(String assetPath) {
       return find.byWidgetPredicate((widget) {
-        if (widget is! CustomIconButton) return false;
+        if (widget is! MechanixIconButton) return false;
         final icon = widget.icon;
-        return icon is Image &&
+        return icon is ImageIcon &&
             icon.image is AssetImage &&
             (icon.image as AssetImage).assetName == assetPath;
       }).last;
@@ -37,13 +38,13 @@ void main() {
     Finder findItem(String name) {
       return find.byWidgetPredicate(
         (widget) =>
-            (widget is EllipsizedText && widget.text == name) ||
+            (widget is MiddleEllipsisText && widget.text == name) ||
             (widget is Text && widget.data == name),
       );
     }
 
     Finder findItemTile(String name) {
-      return find.ancestor(of: findItem(name), matching: find.byType(ListTile));
+      return find.ancestor(of: findItem(name), matching: find.byType(MechanixListTile));
     }
 
     setUp(() {
@@ -51,7 +52,7 @@ void main() {
       fs.directory(AppPaths.homeDir).createSync(recursive: true);
       fs.directory(AppPaths.downloadsDir).createSync(recursive: true);
       fs.directory(AppPaths.documentsDir).createSync(recursive: true);
-      fs.directory(AppPaths.trashDir).createSync(recursive: true);
+      fs.directory(AppPaths.trashFilesDir).createSync(recursive: true);
 
       // Create test files of various types inside Documents folder
       fs.file('${AppPaths.documentsDir}/test.txt')
@@ -63,6 +64,8 @@ void main() {
       fs.file('${AppPaths.documentsDir}/test.mp4').createSync(recursive: true);
 
       AppFileSystem.instance = fs;
+
+      SharedPreferences.setMockInitialValues({});
     });
 
     testWidgets(
@@ -100,7 +103,7 @@ void main() {
         );
 
         // Go back using PreviewActionBar's back button
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.back));
+        await tester.tap(findIconButtonByAsset(FileIcons.back));
         await tester.pumpAndSettle();
         expect(find.byType(FileExplorerPage), findsOneWidget);
 
@@ -109,7 +112,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ImagePreview), findsOneWidget);
 
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.back));
+        await tester.tap(findIconButtonByAsset(FileIcons.back));
         await tester.pumpAndSettle();
         expect(find.byType(FileExplorerPage), findsOneWidget);
 
@@ -118,7 +121,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AudioPreview), findsOneWidget);
 
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.back));
+        await tester.tap(findIconButtonByAsset(FileIcons.back));
         await tester.pumpAndSettle();
         expect(find.byType(FileExplorerPage), findsOneWidget);
 
@@ -128,7 +131,7 @@ void main() {
         // VideoPlayer might be loading, but check that VideoPreview widget is visible
         expect(find.byType(VideoPreview), findsOneWidget);
 
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.back));
+        await tester.tap(findIconButtonByAsset(FileIcons.back));
         await tester.pumpAndSettle();
         expect(find.byType(FileExplorerPage), findsOneWidget);
 
@@ -137,7 +140,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(PdfPreview), findsOneWidget);
 
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.back));
+        await tester.tap(findIconButtonByAsset(FileIcons.back));
         await tester.pumpAndSettle();
         expect(find.byType(FileExplorerPage), findsOneWidget);
       },

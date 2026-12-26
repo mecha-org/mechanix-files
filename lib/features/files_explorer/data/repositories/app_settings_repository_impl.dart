@@ -1,50 +1,52 @@
 import 'package:mechanix_files/core/utils/app_logger.dart';
-import 'package:mechanix_files/features/files_explorer/data/repositories/app_settings_repository.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/app_settings.dart';
-import 'package:mechanix_files/features/files_explorer/services/hive_service.dart';
-import 'package:hive/hive.dart';
+import 'package:mechanix_files/features/files_explorer/data/repositories/app_settings_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+/// Keeps [AppSettings] in shared preferences.
 class AppSettingsRepositoryImpl extends AppSettingsRepository {
-  Box<AppSettings> get box => Hive.box<AppSettings>(appSettingsTable);
+  static const _showHiddenFilesKey = 'show_hidden_files';
+  static const _sortByKey = 'sort_by';
+  static const _sortAscendingKey = 'sort_ascending';
 
-  Future<void> ensureHiveConnected() async {
-    try {
-      if (!Hive.isBoxOpen(appSettingsTable)) {
-        await HiveService.initializeHive();
-        await Hive.openBox<AppSettings>(appSettingsTable);
-      }
-    } catch (e) {
-      AppLogger.e('Failed to open Hive box: $e');
-    }
-  }
+  AppSettingsRepositoryImpl({Future<SharedPreferences> Function()? preferences})
+    : _preferences = preferences ?? SharedPreferences.getInstance;
 
-  AppSettings _defaults() => AppSettings(showHiddenFiles: false);
-
-  Box<AppSettings> _box() => Hive.box<AppSettings>(appSettingsTable);
+  final Future<SharedPreferences> Function() _preferences;
 
   @override
   Future<AppSettings> getSettings() async {
-    await ensureHiveConnected();
-
-    final settings = _box().get(0, defaultValue: _defaults())!;
-
-    return settings;
-  }
-
-  Future<void> saveSettings(AppSettings settings) async {
-    await ensureHiveConnected();
-
-    await _box().put(0, settings);
+    try {
+      final prefs = await _preferences();
+      return AppSettings(
+        showHiddenFiles: prefs.getBool(_showHiddenFilesKey) ?? false,
+        sortBy: prefs.getString(_sortByKey) ?? 'name',
+        sortAscending: prefs.getBool(_sortAscendingKey) ?? true,
+      );
+    } catch (e) {
+      AppLogger.e('Failed to load settings: $e');
+      return const AppSettings(showHiddenFiles: false);
+    }
   }
 
   @override
-  Future<void> updateShowHidden(bool value) async {
-    final current = await getSettings();
-
-    await saveSettings(current.copyWith(showHiddenFiles: value));
+  Future<void> updateShowHidden(bool showHidden) async {
+    try {
+      final prefs = await _preferences();
+      await prefs.setBool(_showHiddenFilesKey, showHidden);
+    } catch (e) {
+      AppLogger.e('Failed to save show hidden files: $e');
+    }
   }
 
-  Future<void> resetToDefaults() async {
-    await saveSettings(_defaults());
+  @override
+  Future<void> updateSort(String sortBy, bool ascending) async {
+    try {
+      final prefs = await _preferences();
+      await prefs.setString(_sortByKey, sortBy);
+      await prefs.setBool(_sortAscendingKey, ascending);
+    } catch (e) {
+      AppLogger.e('Failed to save sort: $e');
+    }
   }
 }

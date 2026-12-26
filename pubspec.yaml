@@ -36,14 +36,14 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   file: ^7.0.1
+  archive: ^4.6.0
   path: ^1.9.0
   flutter_bloc: ^9.1.1
   equatable: ^2.0.7
   intl: ^0.20.2
-  hive: ^2.2.3
   watch_it: ^2.4.2
-  ellipsized_text: ^2.0.0
   path_provider: ^2.1.5
+  shared_preferences: ^2.5.5
   bloc_test: ^10.0.0
   mocktail: ^1.0.5
 
@@ -56,16 +56,28 @@ dependencies:
 
   audioplayers: ^6.0.0
   audioplayers_elinux:
+    # git:
+    #   url: https://github.com/flutter-elinux/flutter-elinux-plugins.git
+    #   path: packages/audioplayers
+    #   ref: main  
     git:
-      url: https://github.com/flutter-elinux/flutter-elinux-plugins.git
+      url: https://github.com/DhanishMecha/flutter-elinux-plugins.git
       path: packages/audioplayers
-      ref: main
+      ref: feat/audioplayers  
   photo_view: ^0.15.0
+  image: ^4.8.0
   flutter_svg: ^2.3.0
   pdfrx: ^2.4.7
-  flutter_code_editor: ^0.3.5
-  docx_viewer: ^1.0.1
+  docx_file_viewer: ^1.1.0
   show_fps: ^1.1.0
+  dbus: ^0.7.14
+  widgets:
+    git:
+      url: https://github.com/mecha-org/mechanix.dart.git
+      path: widgets
+      ref: pre-release
+  re_editor: ^0.10.0
+  re_highlight: ^0.0.3
 
 dev_dependencies:
   flutter_test:
@@ -74,7 +86,6 @@ dev_dependencies:
     sdk: flutter
 
   flutter_lints: ^5.0.0
-  build_runner: ^2.4.13
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -103,10 +114,6 @@ flutter:
   # "family" key with the font family name, and a "fonts" key with a
   # list giving the asset and other descriptors for the font. For
   # example:
-  fonts:
-    - family: Sora
-      fonts:
-        - asset: assets/fonts/Sora-Regular.ttf
   # fonts:
   #   - family: Schyler
   #     fonts:

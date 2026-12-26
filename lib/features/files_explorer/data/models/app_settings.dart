@@ -1,24 +1,31 @@
-import 'package:hive/hive.dart';
+/// User settings stored in shared preferences.
+class AppSettings {
+  final bool showHiddenFiles;
 
-part 'app_settings.g.dart';
+  /// How folders are sorted: a `SortBy` name such as "name" or "size".
+  final String sortBy;
+  final bool sortAscending;
 
-const String appSettingsTable = "appSettingsTable";
-
-@HiveType(typeId: 0)
-class AppSettings extends HiveObject {
-  @HiveField(0)
-  bool showHiddenFiles;
-
-  AppSettings({required this.showHiddenFiles});
+  const AppSettings({
+    required this.showHiddenFiles,
+    this.sortBy = 'name',
+    this.sortAscending = true,
+  });
 
   @override
-  String toString() {
-    return 'AppSettings(showHiddenFiles: $showHiddenFiles)';
-  }
+  String toString() =>
+      'AppSettings(showHiddenFiles: $showHiddenFiles, sortBy: $sortBy, '
+      'sortAscending: $sortAscending)';
 
-  AppSettings copyWith({bool? showHiddenFiles}) {
+  AppSettings copyWith({
+    bool? showHiddenFiles,
+    String? sortBy,
+    bool? sortAscending,
+  }) {
     return AppSettings(
       showHiddenFiles: showHiddenFiles ?? this.showHiddenFiles,
+      sortBy: sortBy ?? this.sortBy,
+      sortAscending: sortAscending ?? this.sortAscending,
     );
   }
 }

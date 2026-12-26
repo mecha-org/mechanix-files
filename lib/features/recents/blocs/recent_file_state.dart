@@ -1,48 +1,22 @@
 import 'package:equatable/equatable.dart';
-import 'package:file/file.dart';
+import 'package:mechanix_files/features/recents/data/models/recent_files.dart';
 
 class RecentFileState extends Equatable {
+  /// While the list is being read.
   final bool loading;
-  final List<FileSystemEntity> fileSystemList;
-  final String? error;
-  final FileStat? fileDetails;
-  final int currentPage;
-  final bool hasMorePages;
 
-  const RecentFileState({
-    this.loading = false,
-    this.fileSystemList = const [],
-    this.error,
-    this.fileDetails,
-    this.currentPage = 1,
-    this.hasMorePages = true,
-  });
+  /// Recent files that still exist, newest first, with when they were opened.
+  final List<RecentFile> files;
 
-  RecentFileState copyWith({
-    bool? loading,
-    List<FileSystemEntity>? fileSystemList,
-    String? error,
-    FileStat? fileDetails,
-    int? currentPage,
-    bool? hasMorePages,
-  }) {
+  const RecentFileState({this.loading = false, this.files = const []});
+
+  RecentFileState copyWith({bool? loading, List<RecentFile>? files}) {
     return RecentFileState(
       loading: loading ?? this.loading,
-      fileSystemList: fileSystemList ?? this.fileSystemList,
-      error: error ?? this.error,
-      fileDetails: fileDetails ?? this.fileDetails,
-      currentPage: currentPage ?? this.currentPage,
-      hasMorePages: hasMorePages ?? this.hasMorePages,
+      files: files ?? this.files,
     );
   }
 
   @override
-  List<Object?> get props => [
-    loading,
-    fileSystemList,
-    error,
-    fileDetails,
-    currentPage,
-    hasMorePages,
-  ];
+  List<Object?> get props => [loading, files];
 }

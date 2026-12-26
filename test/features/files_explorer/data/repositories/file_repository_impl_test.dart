@@ -1,9 +1,38 @@
+import 'dart:io' as io;
+
 import 'package:file/file.dart';
+import 'package:file/local.dart';
 import 'package:file/memory.dart';
+import 'package:mechanix_files/core/utils/storage_space.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/copy_progress.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/file_operation_error.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/conflict_resolution_strategy.dart';
 import 'package:mechanix_files/features/files_explorer/data/repositories/file_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:path/path.dart' as p;
+
+/// Storages as a test sets them: read-only folders, mount points, space.
+class FakeStorageProbe extends StorageProbe {
+  final Set<String> readOnly;
+  final Map<String, String> storageOfFolder;
+  final StorageSpace? space;
+
+  const FakeStorageProbe({
+    this.readOnly = const {},
+    this.storageOfFolder = const {},
+    this.space,
+  });
+
+  @override
+  Future<StorageSpace?> spaceOf(String path) async => space;
+
+  @override
+  Future<List<String?>> storagesOf(List<String> paths) async => [
+    for (final path in paths) storageOfFolder[path] ?? '/',
+  ];
+
+  @override
+  bool canWrite(String path) => !readOnly.contains(path);
+}
 
 void main() {
   late MemoryFileSystem fs;
@@ -153,38 +182,6 @@ void main() {
       expect(exists, false);
     });
 
-    test('searchFiles finds matching files', () async {
-      fs.file('/root/test1.txt').createSync(recursive: true);
-      fs.file('/root/demo.txt').createSync(recursive: true);
-
-      final result = await repo.searchFiles('/root', 'test');
-
-      expect(result.length, 1);
-      expect(p.basename(result.first.path), 'test1.txt');
-    });
-
-    test('searchFiles ignores hidden files', () async {
-      fs.file('/root/.hidden.txt').createSync(recursive: true);
-
-      final result = await repo.searchFiles('/root', 'hidden');
-
-      expect(result, isEmpty);
-    });
-
-    test('searchFiles respects max depth', () async {
-      fs.file('/root/a/b/c/deep.txt').createSync(recursive: true);
-
-      final result = await repo.searchFiles('/root', 'deep');
-
-      expect(result, isEmpty);
-    });
-
-    test('searchFiles returns empty for invalid root', () async {
-      final result = await repo.searchFiles('/invalid', 'test');
-
-      expect(result, isEmpty);
-    });
-
     test(
       'getPaginatedFileSystemList returns empty when directory does not exist',
       () async {
@@ -302,31 +299,6 @@ void main() {
       expect(exists, true);
     });
 
-    test('searchFiles finds matching directories', () async {
-      fs.directory('/root/test_folder').createSync(recursive: true);
-
-      final result = await repo.searchFiles('/root', 'test');
-
-      expect(result.length, 1);
-      expect(p.basename(result.first.path), 'test_folder');
-    });
-
-    test('searchFiles is case insensitive', () async {
-      fs.file('/root/TestFile.txt').createSync(recursive: true);
-
-      final result = await repo.searchFiles('/root', 'testfile');
-
-      expect(result.length, 1);
-    });
-
-    test('searchFiles searches nested directories within max depth', () async {
-      fs.file('/root/a/b/file.txt').createSync(recursive: true);
-
-      final result = await repo.searchFiles('/root', 'file');
-
-      expect(result.length, 1);
-    });
-
     test('createFolder does not fail if folder already exists', () async {
       fs.directory('/root/test').createSync(recursive: true);
 
@@ -335,4 +307,216 @@ void main() {
       expect(fs.directory('/root/test').existsSync(), true);
     });
   });
+
+  group('checkBeforeStart', () {
+    late MemoryFileSystem fs;
+
+    FileRepositoryImpl repoWith(FakeStorageProbe probe) =>
+        FileRepositoryImpl(fs: fs, probe: probe);
+
+    setUp(() {
+      fs = MemoryFileSystem();
+      fs.file('/home/video.mp4')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(List.filled(3000, 0));
+      fs.directory('/usb').createSync();
+    });
+
+    test('a read-only destination stops it', () async {
+      final error = await repoWith(
+        const FakeStorageProbe(readOnly: {'/usb'}),
+      ).checkBeforeStart(FileOperation.copy, ['/home/video.mp4'], '/usb');
+
+      expect(error?.kind, FileErrorKind.noPermission);
+      expect(error?.failedEnd, TransferEnd.destination);
+    });
+
+    test('a move from a read-only folder blames the source', () async {
+      final error = await repoWith(
+        const FakeStorageProbe(readOnly: {'/home'}),
+      ).checkBeforeStart(FileOperation.move, ['/home/video.mp4'], '/usb');
+
+      expect(error?.kind, FileErrorKind.noPermission);
+      expect(error?.failedEnd, TransferEnd.source);
+      expect(error?.path, '/home/video.mp4');
+    });
+
+    test('not enough room stops it, with the sizes', () async {
+      final error = await repoWith(
+        const FakeStorageProbe(space: StorageSpace(total: 10000, free: 1000)),
+      ).checkBeforeStart(FileOperation.copy, ['/home/video.mp4'], '/usb');
+
+      expect(error?.kind, FileErrorKind.noSpace);
+      expect(error?.needed, 3000);
+      expect(error?.space?.free, 1000);
+    });
+
+    test('enough room or unknown space lets it start', () async {
+      expect(
+        await repoWith(
+          const FakeStorageProbe(space: StorageSpace(total: 10000, free: 5000)),
+        ).checkBeforeStart(FileOperation.copy, ['/home/video.mp4'], '/usb'),
+        isNull,
+      );
+      expect(
+        await repoWith(
+          const FakeStorageProbe(),
+        ).checkBeforeStart(FileOperation.copy, ['/home/video.mp4'], '/usb'),
+        isNull,
+      );
+    });
+
+    test('a move within one storage needs no room', () async {
+      final error = await repoWith(
+        const FakeStorageProbe(space: StorageSpace(total: 10000, free: 0)),
+      ).checkBeforeStart(FileOperation.move, ['/home/video.mp4'], '/usb');
+
+      expect(error, isNull);
+    });
+
+    test('a move to another storage counts its size', () async {
+      final error = await repoWith(
+        const FakeStorageProbe(
+          storageOfFolder: {'/usb': '/usb'},
+          space: StorageSpace(total: 10000, free: 1000),
+        ),
+      ).checkBeforeStart(FileOperation.move, ['/home/video.mp4'], '/usb');
+
+      expect(error?.kind, FileErrorKind.noSpace);
+      expect(error?.needed, 3000);
+    });
+  });
+
+  test('checkBeforeStart keeps the measured size for the progress bar', () async {
+    final fs = MemoryFileSystem();
+    fs.file('/home/video.mp4')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(List.filled(3000, 0));
+    fs.directory('/usb').createSync();
+    final progress = CopyProgress();
+    addTearDown(progress.dispose);
+
+    // Unknown space still measures, for the progress bar.
+    await FileRepositoryImpl(fs: fs, probe: const FakeStorageProbe())
+        .checkBeforeStart(
+          FileOperation.copy,
+          ['/home/video.mp4'],
+          '/usb',
+          progress: progress,
+        );
+
+    expect(progress.totalBytes, 3000);
+  });
+
+  group('copy failures', () {
+    late MemoryFileSystem fs;
+    late FileRepositoryImpl repo;
+
+    setUp(() {
+      fs = MemoryFileSystem();
+      repo = FileRepositoryImpl(fs: fs);
+      fs.file('/home/a.txt')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('hello');
+    });
+
+    Matcher onDestination() => isA<TransferException>().having(
+      (e) => e.failedEnd,
+      'failedEnd',
+      TransferEnd.destination,
+    );
+
+    test('a missing destination is the destination\'s failure', () async {
+      await expectLater(
+        repo.copyEntities(['/home/a.txt'], '/gone'),
+        throwsA(onDestination()),
+      );
+    });
+
+    test('with progress too, and nothing is left behind', () async {
+      final progress = CopyProgress();
+      addTearDown(progress.dispose);
+      await expectLater(
+        repo.copyEntities(['/home/a.txt'], '/gone', progress: progress),
+        throwsA(onDestination()),
+      );
+      expect(fs.file('/gone/a.txt').existsSync(), isFalse);
+    });
+
+    test('a copy with progress writes the whole file', () async {
+      fs.directory('/docs').createSync();
+      final progress = CopyProgress();
+      addTearDown(progress.dispose);
+
+      await repo.copyEntities(['/home/a.txt'], '/docs', progress: progress);
+
+      expect(fs.file('/docs/a.txt').readAsStringSync(), 'hello');
+      expect(progress.fraction.value, 1);
+    });
+  });
+
+  group('moving to another storage', () {
+    // Two real storages: /dev/shm and the temp folder, where they differ.
+    final shm = io.Directory('/dev/shm');
+    final apart = _onDifferentStorages(shm.path, io.Directory.systemTemp.path);
+    final skip = apart ? false : 'needs /dev/shm on its own storage';
+
+    late io.Directory from;
+    late io.Directory to;
+    final repo = FileRepositoryImpl(fs: const LocalFileSystem());
+
+    setUp(() {
+      if (!apart) return;
+      from = io.Directory.systemTemp.createTempSync('move_from');
+      to = shm.createTempSync('move_to');
+    });
+
+    tearDown(() {
+      if (!apart) return;
+      from.deleteSync(recursive: true);
+      to.deleteSync(recursive: true);
+    });
+
+    test('copies the item, then deletes the original', () async {
+      final file = io.File('${from.path}/a.txt')..writeAsStringSync('hello');
+      io.File('${from.path}/folder/b.txt')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('world');
+      final progress = CopyProgress();
+      addTearDown(progress.dispose);
+
+      await repo.moveEntities(
+        [file.path, '${from.path}/folder'],
+        to.path,
+        progress: progress,
+      );
+
+      expect(io.File('${to.path}/a.txt').readAsStringSync(), 'hello');
+      expect(io.File('${to.path}/folder/b.txt').readAsStringSync(), 'world');
+      expect(file.existsSync(), isFalse);
+      expect(io.Directory('${from.path}/folder').existsSync(), isFalse);
+      expect(progress.fraction.value, 1);
+    }, skip: skip);
+
+    test('cancelled: the original stays', () async {
+      final file = io.File('${from.path}/a.txt')..writeAsStringSync('hello');
+      final progress = CopyProgress()..cancel();
+      addTearDown(progress.dispose);
+
+      await repo.moveEntities([file.path], to.path, progress: progress);
+
+      expect(file.existsSync(), isTrue);
+      expect(io.File('${to.path}/a.txt').existsSync(), isFalse);
+    }, skip: skip);
+  });
+}
+
+/// Whether [first] and [second] are on different mounts.
+bool _onDifferentStorages(String first, String second) {
+  if (!io.Platform.isLinux || !io.Directory(first).existsSync()) return false;
+  final mounts = parseMounts(io.File('/proc/self/mounts').readAsStringSync());
+  String? storageOf(String path) =>
+      mountOf(io.Directory(path).resolveSymbolicLinksSync(), mounts)
+          ?.mountPoint;
+  return storageOf(first) != storageOf(second);
 }

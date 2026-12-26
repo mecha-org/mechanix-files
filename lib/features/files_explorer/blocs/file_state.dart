@@ -1,10 +1,13 @@
 import 'package:equatable/equatable.dart';
 import 'package:file/file.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/file_operation_error.dart';
 
 class FilesState extends Equatable {
   final bool loading;
-  final List<FileSystemEntity> fileSystemList;
   final String? error;
+
+  /// Details of a failed copy or move, set with [error].
+  final FileOperationError? operationError;
 
   final bool isCopyMode;
   final List<String> copiedPaths;
@@ -24,8 +27,8 @@ class FilesState extends Equatable {
 
   const FilesState({
     this.loading = false,
-    this.fileSystemList = const [],
     this.error,
+    this.operationError,
 
     this.isCopyMode = false,
     this.copiedPaths = const [],
@@ -45,8 +48,12 @@ class FilesState extends Equatable {
 
   FilesState copyWith({
     bool? loading,
-    List<FileSystemEntity>? fileSystemList,
-    String? error,
+
+    /// Pass null to clear the error; leave out to keep it.
+    Object? error = _keepError,
+
+    /// Kept with the error, cleared with it.
+    FileOperationError? operationError,
 
     bool? isCopyMode,
     List<String>? copiedPaths,
@@ -65,8 +72,10 @@ class FilesState extends Equatable {
   }) {
     return FilesState(
       loading: loading ?? this.loading,
-      fileSystemList: fileSystemList ?? this.fileSystemList,
-      error: error ?? this.error,
+      error: identical(error, _keepError) ? this.error : error as String?,
+      operationError:
+          operationError ??
+          (identical(error, _keepError) ? this.operationError : null),
       isCopyMode: isCopyMode ?? this.isCopyMode,
       copiedPaths: copiedPaths ?? this.copiedPaths,
       isMoveMode: isMoveMode ?? this.isMoveMode,
@@ -86,10 +95,10 @@ class FilesState extends Equatable {
   @override
   List<Object?> get props => [
     loading,
-    fileSystemList,
     isCopyMode,
     copiedPaths,
     error,
+    operationError,
     isMoveMode,
     movedPaths,
     currentSortBy,
@@ -101,4 +110,11 @@ class FilesState extends Equatable {
     isAscending,
     showHiddenFiles,
   ];
+}
+
+/// Default for [FilesState.copyWith]'s error, so `error: null` clears it.
+const _keepError = _KeepError();
+
+class _KeepError {
+  const _KeepError();
 }

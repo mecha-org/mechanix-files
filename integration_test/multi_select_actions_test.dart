@@ -1,10 +1,10 @@
-import 'package:ellipsized_text/ellipsized_text.dart';
 import 'package:file/memory.dart';
 import 'package:mechanix_files/core/constants/icons.dart';
 import 'package:mechanix_files/core/constants/path_constants.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
-import 'package:mechanix_files/core/widgets/custom_icon_button.dart';
+import 'package:mechanix_files/core/utils/middle_ellipsis.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
+import 'package:mechanix_files/features/files_explorer/presentation/folder_picker_sheet.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/multiselect_actions_menu.dart';
 import 'package:mechanix_files/features/files_home/presentation/files_home.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
@@ -12,6 +12,8 @@ import 'package:mechanix_files/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:widgets/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -27,26 +29,26 @@ void main() {
     final srcPath2 = '${AppPaths.documentsDir}/$testItemName2';
     final destPath2 = '${AppPaths.downloadsDir}/$testItemName2';
 
-    // Find CustomIconButton by asset
-    Finder findCustomIconButtonByAsset(String assetPath) {
+    // Find a MechanixIconButton by its asset icon
+    Finder findIconButtonByAsset(String assetPath) {
       return find.byWidgetPredicate((widget) {
-        if (widget is! CustomIconButton) return false;
+        if (widget is! MechanixIconButton) return false;
 
         final icon = widget.icon;
 
-        return icon is Image &&
+        return icon is ImageIcon &&
             icon.image is AssetImage &&
             (icon.image as AssetImage).assetName == assetPath;
       }).last;
     }
 
-    // Find clickable ListTile using EllipsizedText
+    // Find clickable MechanixListTile using EllipsizedText
     Finder itemTileFinder(String name) {
       return find.ancestor(
         of: find.byWidgetPredicate(
-          (widget) => widget is EllipsizedText && widget.text == name,
+          (widget) => widget is MiddleEllipsisText && widget.text == name,
         ),
-        matching: find.byType(ListTile),
+        matching: find.byType(MechanixListTile),
       );
     }
 
@@ -77,12 +79,14 @@ void main() {
       fs.directory(AppPaths.homeDir).createSync(recursive: true);
       fs.directory(AppPaths.downloadsDir).createSync(recursive: true);
       fs.directory(AppPaths.documentsDir).createSync(recursive: true);
-      fs.directory(AppPaths.trashDir).createSync(recursive: true);
+      fs.directory(AppPaths.trashFilesDir).createSync(recursive: true);
 
       fs.directory(srcPath1).createSync(recursive: true);
       fs.directory(srcPath2).createSync(recursive: true);
 
       AppFileSystem.instance = fs;
+
+      SharedPreferences.setMockInitialValues({});
     });
 
     // Test
@@ -113,7 +117,7 @@ void main() {
         expect(find.byType(FileExplorerPage), findsOneWidget);
 
         // Wait for list
-        await waitUntilVisible(tester, find.byType(ListTile));
+        await waitUntilVisible(tester, find.byType(MechanixListTile));
 
         // Find item tiles
         final item1Tile = itemTileFinder(testItemName1);
@@ -126,7 +130,7 @@ void main() {
         expect(item2Tile, findsOneWidget);
 
         // Enable selection mode
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 
@@ -147,34 +151,28 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
 
         // Open multiselect actions
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 
         expect(find.byType(MultiselectActionsMenu), findsOneWidget);
 
-        // Tap Move To
-        await tester.tap(find.text(localizations.moveTo));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
-
-        // Navigate back to home
-        while (find.byType(FileExplorerPage).evaluate().isNotEmpty) {
-          final backButton = findCustomIconButtonByAsset(FileIcons.back);
-          await tester.tap(backButton.last);
-          await tester.pumpAndSettle();
-        }
-
-        await tester.pump(const Duration(milliseconds: 500));
-
-        // Open Downloads
-        await tester.tap(find.text(localizations.downloads));
+        // Tap Move: the "Move to" sheet opens
+        await tester.tap(find.text(localizations.move));
         await tester.pumpAndSettle();
-        await tester.pump(const Duration(milliseconds: 1000));
-        expect(find.byType(FileExplorerPage), findsOneWidget);
+        expect(find.byType(FolderPickerSheet), findsOneWidget);
 
-        // Confirm Move
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.check));
+        // Open Downloads inside the sheet
+        await tester.tap(
+          find.descendant(
+            of: find.byType(FolderPickerSheet),
+            matching: find.text(localizations.downloads),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Confirm Move here
+        await tester.tap(find.byKey(const ValueKey('folder_picker_confirm')));
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
 
@@ -200,7 +198,7 @@ void main() {
 
         // Back to home
         while (find.byType(FileExplorerPage).evaluate().isNotEmpty) {
-          final backButton = findCustomIconButtonByAsset(FileIcons.back);
+          final backButton = findIconButtonByAsset(FileIcons.back);
           await tester.tap(backButton.last);
           await tester.pumpAndSettle();
         }
@@ -212,7 +210,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1000));
 
         // Enable selection mode
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
         await tester.pumpAndSettle();
         await tester.tap(find.text(localizations.select));
         await tester.pumpAndSettle();
@@ -226,16 +224,16 @@ void main() {
         await tester.pumpAndSettle();
 
         // Open multiselect actions
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
         await tester.pumpAndSettle();
 
         // Tap Copy To
-        await tester.tap(find.text(localizations.copyTo));
+        await tester.tap(find.text(localizations.copy));
         await tester.pumpAndSettle();
 
         // Navigate back to home
         while (find.byType(FileExplorerPage).evaluate().isNotEmpty) {
-          final backButton = findCustomIconButtonByAsset(FileIcons.back);
+          final backButton = findIconButtonByAsset(FileIcons.back);
           await tester.tap(backButton.last);
           await tester.pumpAndSettle();
         }
@@ -245,8 +243,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.pump(const Duration(milliseconds: 1000));
 
-        // Confirm Copy
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.check));
+        // Paste from the folder menu
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('folder_menu_paste')));
         await tester.pumpAndSettle();
         await tester.pump(const Duration(seconds: 1));
 
@@ -266,7 +266,7 @@ void main() {
 
         // Back to home
         while (find.byType(FileExplorerPage).evaluate().isNotEmpty) {
-          final backButton = findCustomIconButtonByAsset(FileIcons.back);
+          final backButton = findIconButtonByAsset(FileIcons.back);
           await tester.tap(backButton.last);
           await tester.pumpAndSettle();
         }
@@ -278,13 +278,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1000));
 
         // Enable selection mode
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
         await tester.pumpAndSettle();
         await tester.tap(find.text(localizations.select));
         await tester.pumpAndSettle();
 
         // Open multiselect actions
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
         await tester.pumpAndSettle();
 
         // Tap Select All
@@ -300,7 +300,7 @@ void main() {
 
         // Back to home
         while (find.byType(FileExplorerPage).evaluate().isNotEmpty) {
-          final backButton = findCustomIconButtonByAsset(FileIcons.back);
+          final backButton = findIconButtonByAsset(FileIcons.back);
           await tester.tap(backButton.last);
           await tester.pumpAndSettle();
         }
@@ -312,7 +312,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1000));
 
         // Enable selection mode
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
         await tester.pumpAndSettle();
         await tester.tap(find.text(localizations.select));
         await tester.pumpAndSettle();
@@ -324,7 +324,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Open multiselect actions
-        await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+        await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
         await tester.pumpAndSettle();
 
         // Move to Trash
@@ -340,23 +340,23 @@ void main() {
         expect(fs.directory(srcPath1).existsSync(), isFalse);
         expect(fs.directory(srcPath2).existsSync(), isFalse);
         expect(
-          fs.directory('${AppPaths.trashDir}/$testItemName1').existsSync(),
+          fs.directory('${AppPaths.trashFilesDir}/$testItemName1').existsSync(),
           isTrue,
         );
         expect(
-          fs.directory('${AppPaths.trashDir}/$testItemName2').existsSync(),
+          fs.directory('${AppPaths.trashFilesDir}/$testItemName2').existsSync(),
           isTrue,
         );
 
         // Reset filesystem state
-        if (fs.directory('${AppPaths.trashDir}/$testItemName1').existsSync()) {
+        if (fs.directory('${AppPaths.trashFilesDir}/$testItemName1').existsSync()) {
           fs
-              .directory('${AppPaths.trashDir}/$testItemName1')
+              .directory('${AppPaths.trashFilesDir}/$testItemName1')
               .deleteSync(recursive: true);
         }
-        if (fs.directory('${AppPaths.trashDir}/$testItemName2').existsSync()) {
+        if (fs.directory('${AppPaths.trashFilesDir}/$testItemName2').existsSync()) {
           fs
-              .directory('${AppPaths.trashDir}/$testItemName2')
+              .directory('${AppPaths.trashFilesDir}/$testItemName2')
               .deleteSync(recursive: true);
         }
         if (!fs.directory(srcPath1).existsSync()) {
@@ -368,7 +368,7 @@ void main() {
 
         // Back to home
         while (find.byType(FileExplorerPage).evaluate().isNotEmpty) {
-          final backButton = findCustomIconButtonByAsset(FileIcons.back);
+          final backButton = findIconButtonByAsset(FileIcons.back);
           await tester.tap(backButton.last);
           await tester.pumpAndSettle();
         }

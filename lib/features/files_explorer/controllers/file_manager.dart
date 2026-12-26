@@ -320,7 +320,7 @@ class _FileManagerState extends State<FileManager> {
       return widget.errorBuilder!(context, error);
     }
     return Container(
-      color: Colors.red,
+      color: Theme.of(context).colorScheme.errorContainer,
       child: Center(child: Text("Error: $error")),
     );
   }

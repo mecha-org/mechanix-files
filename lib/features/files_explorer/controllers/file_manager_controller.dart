@@ -28,15 +28,17 @@ class FileManagerController {
   bool _ascending = true;
   bool get isAscending => _ascending;
 
-  bool get hasSortApplied => _hasSortApplied;
-  bool _hasSortApplied = false;
-
   SortBy get sortedBy => _sort.value;
 
-  final ValueNotifier<String> _searchQuery = ValueNotifier<String>('');
-  Timer? _debounce;
-
   bool showHiddenFiles = false;
+
+  /// Watch (inotify) on the open folder, so changes by other programs show.
+  StreamSubscription<FileSystemEvent>? _folderWatch;
+  String? _watchedPath;
+  Timer? _changeTimer;
+
+  /// Reload this long after the last change, once per burst.
+  static const _changeDelay = Duration(milliseconds: 300);
 
   void _updatePath(String path) {
     if (_path.value.isNotEmpty) {
@@ -53,13 +55,13 @@ class FileManagerController {
   void markNewFolder(String path) {
     newFolderPath = path;
     // Re-apply sort/filter so UI picks up this change
-    _applySearchFilter();
+    _applyFilter();
   }
 
   /// Clear the "new folder" flag (e.g. when rename overlay closes)
   void clearNewFolder() {
     newFolderPath = null;
-    _applySearchFilter();
+    _applyFilter();
   }
 
   String? _renamingPath;
@@ -68,13 +70,13 @@ class FileManagerController {
   void setLiveRename(String path, String value) {
     _renamingPath = path;
     _renamingValue = value;
-    _applySearchFilter();
+    _applyFilter();
   }
 
   void clearLiveRename() {
     _renamingPath = null;
     _renamingValue = null;
-    _applySearchFilter();
+    _applyFilter();
   }
 
   String getDisplayName(FileSystemEntity entity) {
@@ -105,12 +107,6 @@ class FileManagerController {
 
   /// The sorting type that is currently in use is returned.
   SortBy get getSortedBy => _sort.value;
-
-  /// [setSortedBy] is used to set the sorting type.
-  ///
-  /// `SortBy{ name, type, date, size }`
-  /// ie: `controller.sortBy(SortBy.date)`
-  // void sortBy(SortBy sortType) => _sort.value = sortType;
 
   /// Get current Directory.
   Directory get getCurrentDirectory =>
@@ -164,8 +160,6 @@ class FileManagerController {
 
     _updatePath(entity.path);
 
-    _searchQuery.value = '';
-
     try {
       _allEntities.clear();
 
@@ -174,12 +168,51 @@ class FileManagerController {
 
       _allEntities.addAll(contents);
       _visibleCount = _visibleCounts[entity.path] ?? _pageSize;
-      _applySearchFilter();
+      _applyFilter();
+      _watchFolder(entity.path);
     } catch (e, st) {
       AppLogger.e('Error loading directory ${entity.path}: $e\n$st');
 
       paginatedEntities.value = [];
+      _stopWatching();
     }
+  }
+
+  /// Watches [path] (only its own entries, not subfolders) and stops
+  /// watching the previous folder.
+  void _watchFolder(String path) {
+    if (_watchedPath == path && _folderWatch != null) return;
+    _stopWatching();
+    _watchedPath = path;
+    try {
+      _folderWatch = AppFileSystem.instance.directory(path).watch().listen(
+        (_) => _onFolderChanged(),
+        onError: (Object e) {
+          AppLogger.e('Watching $path: $e');
+          _stopWatching();
+        },
+        // The folder was deleted or its drive unmounted.
+        onDone: () {
+          if (_watchedPath == path) _folderWatch = null;
+        },
+      );
+    } on UnsupportedError {
+      // In-memory file systems (tests) can't be watched.
+    } on FileSystemException catch (e) {
+      AppLogger.e('Watching $path: $e');
+    }
+  }
+
+  void _onFolderChanged() {
+    _changeTimer?.cancel();
+    _changeTimer = Timer(_changeDelay, reload);
+  }
+
+  void _stopWatching() {
+    _changeTimer?.cancel();
+    _folderWatch?.cancel();
+    _folderWatch = null;
+    _watchedPath = null;
   }
 
   /// Load next page of files and emit via StreamController
@@ -201,20 +234,6 @@ class FileManagerController {
   void toggleShowHiddenFiles() {
     showHiddenFiles = !showHiddenFiles;
     reload(); // Reapply filtering
-  }
-
-  void sortBy(SortBy sortBy, {bool? isAscending}) {
-    _hasSortApplied = true;
-    // If tapping same field → toggle
-    if (sortBy == _sort.value) {
-      _ascending = isAscending ?? !_ascending;
-    } else {
-      // New field → default ascending unless specified
-      _ascending = isAscending ?? true;
-    }
-
-    _sort.value = sortBy;
-    _applySearchFilter();
   }
 
   List<FileSystemEntity> _sortEntities(List<FileSystemEntity> list) {
@@ -305,28 +324,7 @@ class FileManagerController {
     return list;
   }
 
-  void search(String query, {bool recursive = false}) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () async {
-      final trimmedQuery = query.trim().toLowerCase();
-      _searchQuery.value = trimmedQuery;
-
-      if (trimmedQuery.isEmpty) {
-        // Reset to normal paginated view
-        _applySearchFilter();
-        return;
-      }
-
-      // Perform filtering or recursive search
-      if (recursive) {
-        await _searchRecursively(trimmedQuery);
-      } else {
-        _applySearchFilter();
-      }
-    });
-  }
-
-  void _applySearchFilter() {
+  void _applyFilter() {
     List<FileSystemEntity> list = List<FileSystemEntity>.from(_allEntities);
 
     if (!showHiddenFiles) {
@@ -336,41 +334,11 @@ class FileManagerController {
           }).toList();
     }
 
-    if (_searchQuery.value.isNotEmpty) {
-      final query = _searchQuery.value;
-
-      list =
-          list.where((entity) {
-            return p.basename(entity.path).toLowerCase().contains(query);
-          }).toList();
-    }
-
     list = _sortEntities(list);
 
     _filteredEntities = list;
 
     _emitVisibleItems();
-  }
-
-  Future<void> _searchRecursively(String query) async {
-    final dir = AppFileSystem.instance.directory(_path.value);
-    if (!dir.existsSync()) return;
-
-    final List<FileSystemEntity> results = [];
-
-    try {
-      await for (var entity in dir.list(recursive: true, followLinks: false)) {
-        final name = p.basename(entity.path).toLowerCase();
-        if (name.contains(query)) {
-          results.add(entity);
-        }
-      }
-      _sortEntities(results);
-      _filteredEntities = results;
-      paginatedEntities.value = results;
-    } catch (e) {
-      AppLogger.e('Recursive search error: $e');
-    }
   }
 
   /// Reloads the currently open directory (same as reopening it)
@@ -388,19 +356,28 @@ class FileManagerController {
 
   /// Dispose FileManagerController
   void dispose() {
+    _stopWatching();
     _path.dispose();
     paginatedEntities.dispose();
     titleNotifier.dispose();
     _sort.dispose();
-    _searchQuery.dispose();
-    _debounce?.cancel();
     _visibleCounts.clear();
   }
 
-  void syncSettings({required bool showHidden}) {
+  void syncSettings({
+    required bool showHidden,
+    String? sortBy,
+    bool? ascending,
+  }) {
     showHiddenFiles = showHidden;
+    // An empty or unknown name (settings not loaded yet) keeps the current sort.
+    final sort = SortBy.values.asNameMap()[sortBy];
+    if (sort != null) {
+      _sort.value = sort;
+      _ascending = ascending ?? _ascending;
+    }
 
     // Apply immediately to existing files
-    _applySearchFilter();
+    _applyFilter();
   }
 }

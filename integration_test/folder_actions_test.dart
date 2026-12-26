@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mechanix_files/core/constants/icons.dart';
 import 'package:mechanix_files/core/constants/path_constants.dart';
-import 'package:mechanix_files/core/widgets/custom_icon_button.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_details_dialog.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/folder_actions_menu.dart';
@@ -12,6 +11,8 @@ import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:file/memory.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/main.dart' as app;
+import 'package:widgets/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -19,12 +20,12 @@ void main() {
   group('Folder Actions Integration Test', () {
     late MemoryFileSystem fs;
 
-    // Helper to find CustomIconButton by asset path
-    Finder findCustomIconButtonByAsset(String assetPath) {
+    // Helper to find a MechanixIconButton by its asset icon
+    Finder findIconButtonByAsset(String assetPath) {
       return find.byWidgetPredicate((widget) {
-        if (widget is! CustomIconButton) return false;
+        if (widget is! MechanixIconButton) return false;
         final icon = widget.icon;
-        return icon is Image &&
+        return icon is ImageIcon &&
             icon.image is AssetImage &&
             (icon.image as AssetImage).assetName == assetPath;
       }).last;
@@ -35,8 +36,9 @@ void main() {
       fs.directory(AppPaths.homeDir).createSync(recursive: true);
       fs.directory(AppPaths.downloadsDir).createSync(recursive: true);
       fs.directory(AppPaths.documentsDir).createSync(recursive: true);
-      fs.directory(AppPaths.trashDir).createSync(recursive: true);
+      fs.directory(AppPaths.trashFilesDir).createSync(recursive: true);
       AppFileSystem.instance = fs;
+      SharedPreferences.setMockInitialValues({});
     });
 
     testWidgets('Verify folder-level actions menu items and actions', (
@@ -62,7 +64,7 @@ void main() {
 
       // --- Action 1: Toggle Hidden Files ---
       // Tap more actions menu button
-      await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+      await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
       await tester.pumpAndSettle();
       expect(find.byType(FolderActionsMenu), findsOneWidget);
 
@@ -79,70 +81,74 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1000));
 
       // Verify toggled state by opening menu again
-      await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+      await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
       await tester.pumpAndSettle();
       expect(find.text(expectedOppositeText), findsOneWidget);
 
-      // Close the menu sheet
-      await tester.tap(find.byIcon(Icons.close).last);
+      // Close the menu sheet by tapping outside it
+      await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 500));
 
       // --- Action 2: Select ---
-      await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+      await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
       await tester.pumpAndSettle();
       await tester.tap(find.text(localizations.select));
       await tester.pumpAndSettle(); // Selection mode active
 
       // Check for the presence of the selection bottom bar
-      expect(
-        find.byKey(const ValueKey('selection_bottom_bar')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('selection_actions')), findsOneWidget);
 
       // Close/cancel selection mode
       await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(const ValueKey('normal_bottom_bar')), findsOneWidget);
+      expect(find.byKey(const ValueKey('normal_actions')), findsOneWidget);
 
       // --- Action 3: New Folder ---
-      await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+      await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
       await tester.pumpAndSettle();
       await tester.tap(find.text(localizations.newFolder));
       await tester.pumpAndSettle();
       // Allow time for async directory operations and sheet pop-up animation
       await tester.pump(const Duration(milliseconds: 1000));
 
-      // Detect newly created folder directly from the controller to make sure it was created in memory
-      final newFolderPath = state.controller.newFolderPath;
-      expect(newFolderPath, isNotNull);
-      expect(fs.directory(newFolderPath!).existsSync(), isTrue);
-
-      // Close/cancel the folder creation rename sheet
-      await tester.tap(find.byIcon(Icons.close).last);
+      // The New folder sheet opens with a suggested name; enter one and save
+      expect(find.byKey(const ValueKey('new_folder_field')), findsOneWidget);
+      const newFolderName = 'created_folder';
+      await tester.enterText(
+        find.byKey(const ValueKey('new_folder_field')),
+        newFolderName,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('name_sheet_save')));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 1000));
 
+      // Folder is created on disk
+      final newFolderPath = '${state.controller.getCurrentPath}/$newFolderName';
+      expect(fs.directory(newFolderPath).existsSync(), isTrue);
+
       // --- Action 4: Info ---
-      await tester.tap(findCustomIconButtonByAsset(FileIcons.moreVert));
+      await tester.tap(findIconButtonByAsset(FileIcons.moreVert));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(localizations.fileInfo));
+      // Info is the button in the menu's header
+      await tester.tap(find.byKey(const ValueKey('folder_menu_info')));
       await tester.pumpAndSettle();
       // Allow time for async file details fetch and modal pop-up animation
       await tester.pump(const Duration(milliseconds: 1000));
 
-      // Verify Info dialog is shown
+      // Verify the details sheet is shown
       expect(find.byType(FileDetailsDialog), findsOneWidget);
-      expect(find.text(localizations.fileInfo), findsOneWidget);
 
-      // Close info dialog
-      await tester.tap(find.byIcon(Icons.close).last);
+      // Close the details sheet by tapping outside it
+      await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
+      expect(find.byType(FileDetailsDialog), findsNothing);
       await tester.pump(const Duration(milliseconds: 500));
 
       // Navigate back to Locations home screen
-      await tester.tap(findCustomIconButtonByAsset(FileIcons.back));
+      await tester.tap(findIconButtonByAsset(FileIcons.back));
       await tester.pumpAndSettle();
       expect(find.text(localizations.filesHomeTitle), findsOneWidget);
     });

@@ -1,6 +1,7 @@
 import 'dart:io' as io;
 
 import 'package:mechanix_files/core/constants/icons.dart';
+import 'package:path/path.dart' as p;
 
 class FileItem {
   final String name;
@@ -23,7 +24,7 @@ class FileItem {
 
 extension FileItemIcon on FileItem {
   String get iconPath {
-    if (type == 'dir') return FileIcons.unfoldDir;
+    if (type == 'dir') return FileIcons.folder;
     if (type == '.pdf') return FileIcons.pdfFile;
     if (type == '.xlsx') return FileIcons.excelFile;
     if (type == '.txt') return FileIcons.textFile;
@@ -56,6 +57,7 @@ const textFileTypes = [
   '.rs',
   '.txt',
   '.sh',
+  '.md',
 ];
 
 const audioFileTypes = ['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.opus'];
@@ -77,11 +79,11 @@ const docxFileTypes = [".docx"];
 // FileSystemEntity extension
 extension FileSystemEntityIcon on io.FileSystemEntity {
   String get iconPath {
-    final path = this.path;
-    var ext = path.contains('.') ? path.split('.').last.toLowerCase() : 'dir';
-    ext = ".$ext";
+    if (this is io.Directory) return FileIcons.folder;
 
-    if (ext == '.dir') return FileIcons.unfoldDir;
+    // Extension of the name only, so dotted folders in the path don't count.
+    final ext = p.extension(path).toLowerCase();
+
     if (ext == '.pdf') return FileIcons.pdfFile;
     if (ext == '.xlsx' || ext == '.xls') return FileIcons.excelFile;
     if (ext == '.txt') return FileIcons.textFile;

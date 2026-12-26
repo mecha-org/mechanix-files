@@ -4,4 +4,6 @@ abstract class AppSettingsRepository {
   Future<AppSettings> getSettings();
 
   Future<void> updateShowHidden(bool showHidden);
+
+  Future<void> updateSort(String sortBy, bool ascending);
 }

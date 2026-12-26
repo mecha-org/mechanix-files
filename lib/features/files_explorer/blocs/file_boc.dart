@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:mechanix_files/features/files_explorer/blocs/file_event.dart';
 import 'package:mechanix_files/features/files_explorer/blocs/file_state.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/conflict_resolution_strategy.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/file_operation_error.dart';
 import 'package:mechanix_files/features/files_explorer/data/repositories/app_settings_repository.dart';
 import 'package:mechanix_files/features/files_explorer/data/repositories/file_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,7 +16,6 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
   FilesBloc({required this.fileRepository, required this.appSettingsRepository})
     : super(
         const FilesState(
-          fileSystemList: [],
           loading: false,
           error: null,
           conflictDestinationPath: '',
@@ -41,11 +41,7 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
 
     on<FetchFileDetails>(_onFetchFileDetails);
     on<ToggleHiddenFiles>(_onToggleHiddenFiles);
-
-    on<SearchFilesInDirectory>(_onSearchFilesInDirectory);
-    on<ClearSearchResults>((event, emit) {
-      emit(state.copyWith(fileSystemList: [], loading: false));
-    });
+    on<ChangeSort>(_onChangeSort);
   }
 
   Future<void> _onInitializeFiles(
@@ -57,7 +53,12 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
     final settings = await appSettingsRepository.getSettings();
 
     emit(
-      state.copyWith(loading: false, showHiddenFiles: settings.showHiddenFiles),
+      state.copyWith(
+        loading: false,
+        showHiddenFiles: settings.showHiddenFiles,
+        currentSortBy: settings.sortBy,
+        isAscending: settings.sortAscending,
+      ),
     );
   }
 
@@ -95,9 +96,42 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
     }
   }
 
+  /// The failed state for [error] from [operation] into [destination].
+  FilesState _failed(
+    FileOperation operation,
+    String destination,
+    Object error,
+  ) {
+    final verb = operation == FileOperation.copy ? 'copy' : 'move';
+    return state.copyWith(
+      error: 'Failed to $verb: $error',
+      operationError:
+          error is FileOperationError
+              ? error
+              : FileOperationError.from(
+                error,
+                operation: operation,
+                destination: destination,
+              ),
+      loading: false,
+    );
+  }
+
   Future<void> _onCopy(Copy event, Emitter<FilesState> emit) async {
     try {
       emit(state.copyWith(loading: true, error: null));
+
+      // No access or no room: nothing is copied.
+      final blocked = await fileRepository.checkBeforeStart(
+        FileOperation.copy,
+        event.sourcePaths,
+        event.destinationPath,
+        progress: event.progress,
+      );
+      if (blocked != null) {
+        emit(_failed(FileOperation.copy, event.destinationPath, blocked));
+        return;
+      }
 
       final conflicts = <String>[];
       final nonConflicts = <String>[];
@@ -121,7 +155,15 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
           nonConflicts,
           event.destinationPath,
           strategy: ConflictResolutionStrategy.replace,
+          progress: event.progress,
         );
+      }
+
+      // Cancelled: stop here, without asking about conflicts.
+      if (event.progress?.isCancelled ?? false) {
+        event.completer?.complete();
+        emit(state.copyWith(loading: false, copiedPaths: []));
+        return;
       }
 
       // Then: handle conflicts
@@ -141,7 +183,7 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
         emit(state.copyWith(loading: false, copiedPaths: []));
       }
     } catch (e) {
-      emit(state.copyWith(error: 'Failed to copy: $e', loading: false));
+      emit(_failed(FileOperation.copy, event.destinationPath, e));
     }
   }
 
@@ -152,18 +194,19 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
     try {
       emit(state.copyWith(loading: true, error: null));
 
-      final resolvedPath = event.sourcePaths.first;
+      // One conflict, or several with "Apply to all".
+      final resolvedPaths = event.sourcePaths;
 
       await fileRepository.copyEntities(
-        [resolvedPath],
+        resolvedPaths,
         event.destinationPath,
         strategy: event.strategy,
       );
 
       final remainingConflicts = List<String>.from(state.conflictingPaths)
-        ..remove(resolvedPath);
+        ..removeWhere(resolvedPaths.contains);
       final remainingCopied = List<String>.from(state.copiedPaths)
-        ..remove(resolvedPath);
+        ..removeWhere(resolvedPaths.contains);
 
       if (remainingConflicts.isNotEmpty) {
         emit(
@@ -188,21 +231,15 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
         );
       }
     } catch (e) {
-      final remainingConflicts = List<String>.from(state.conflictingPaths);
-      if (remainingConflicts.isNotEmpty) {
-        remainingConflicts.remove(event.sourcePaths.first);
-      }
-      final remainingCopied = List<String>.from(state.copiedPaths);
-      if (remainingCopied.isNotEmpty) {
-        remainingCopied.remove(event.sourcePaths.first);
-      }
+      final remainingConflicts = List<String>.from(state.conflictingPaths)
+        ..removeWhere(event.sourcePaths.contains);
+      final remainingCopied = List<String>.from(state.copiedPaths)
+        ..removeWhere(event.sourcePaths.contains);
       emit(
-        state.copyWith(
-          error: 'Failed to copy: $e',
+        _failed(FileOperation.copy, event.destinationPath, e).copyWith(
           conflictingPaths: remainingConflicts,
           copiedPaths: remainingCopied,
           isCopyMode: remainingConflicts.isNotEmpty,
-          loading: false,
         ),
       );
     }
@@ -211,6 +248,18 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
   Future<void> _onMove(Move event, Emitter<FilesState> emit) async {
     try {
       emit(state.copyWith(loading: true, error: null));
+
+      // No access or no room: nothing is moved.
+      final blocked = await fileRepository.checkBeforeStart(
+        FileOperation.move,
+        event.sourcePaths,
+        event.destinationPath,
+        progress: event.progress,
+      );
+      if (blocked != null) {
+        emit(_failed(FileOperation.move, event.destinationPath, blocked));
+        return;
+      }
 
       final conflicts = <String>[];
       final nonConflicts = <String>[];
@@ -234,7 +283,15 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
           nonConflicts,
           event.destinationPath,
           strategy: ConflictResolutionStrategy.replace,
+          progress: event.progress,
         );
+      }
+
+      // Cancelled: stop here, without asking about conflicts.
+      if (event.progress?.isCancelled ?? false) {
+        event.completer?.complete();
+        emit(state.copyWith(loading: false, movedPaths: []));
+        return;
       }
 
       if (conflicts.isNotEmpty) {
@@ -252,7 +309,7 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
         emit(state.copyWith(loading: false, movedPaths: []));
       }
     } catch (e) {
-      emit(state.copyWith(error: 'Failed to move: $e', loading: false));
+      emit(_failed(FileOperation.move, event.destinationPath, e));
     }
   }
 
@@ -305,12 +362,10 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
         remainingMoved.remove(event.sourcePaths.first);
       }
       emit(
-        state.copyWith(
-          error: 'Failed to move: $e',
+        _failed(FileOperation.move, event.destinationPath, e).copyWith(
           conflictingPaths: remainingConflicts,
           movedPaths: remainingMoved,
           isMoveMode: remainingConflicts.isNotEmpty,
-          loading: false,
         ),
       );
     }
@@ -346,20 +401,6 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
     emit(state.copyWith(isMoveMode: false, movedPaths: []));
   }
 
-  Future<void> _onSearchFilesInDirectory(
-    SearchFilesInDirectory event,
-    Emitter<FilesState> emit,
-  ) async {
-    emit(state.copyWith(loading: true, error: null));
-
-    try {
-      final results = await fileRepository.searchFiles(event.path, event.query);
-      emit(state.copyWith(fileSystemList: results, loading: false));
-    } catch (e) {
-      emit(state.copyWith(error: 'Search failed: $e', loading: false));
-    }
-  }
-
   Future<void> _onFetchFileDetails(
     FetchFileDetails event,
     Emitter<FilesState> emit,
@@ -388,5 +429,15 @@ class FilesBloc extends Bloc<FilesEvent, FilesState> {
     } catch (e) {
       emit(state.copyWith(error: e.toString(), loading: false));
     }
+  }
+
+  Future<void> _onChangeSort(
+    ChangeSort event,
+    Emitter<FilesState> emit,
+  ) async {
+    emit(
+      state.copyWith(currentSortBy: event.sortBy, isAscending: event.ascending),
+    );
+    await appSettingsRepository.updateSort(event.sortBy, event.ascending);
   }
 }

@@ -1,33 +1,39 @@
 import 'package:equatable/equatable.dart';
-import 'package:file/file.dart';
+import 'package:mechanix_files/features/trash/data/models/trash_entry.dart';
 
 class TrashState extends Equatable {
   final bool loading;
-  final String? error;
-  final List<FileSystemEntity> trashItems;
-  final bool operationSuccess;
+
+  /// Items in all trashes, as listed by the LoadTrash event.
+  final List<TrashEntry> entries;
+
+  /// Total size in bytes; null until measured.
+  final int? size;
+
+  /// While emptying; the Trash page's actions are off.
+  final bool emptying;
 
   const TrashState({
     this.loading = false,
-    this.error,
-    this.trashItems = const [],
-    this.operationSuccess = false,
+    this.entries = const [],
+    this.size,
+    this.emptying = false,
   });
 
   TrashState copyWith({
     bool? loading,
-    String? error,
-    List<FileSystemEntity>? trashItems,
-    bool? operationSuccess,
+    List<TrashEntry>? entries,
+    int? size,
+    bool? emptying,
   }) {
     return TrashState(
       loading: loading ?? this.loading,
-      error: error ?? this.error,
-      trashItems: trashItems ?? this.trashItems,
-      operationSuccess: operationSuccess ?? this.operationSuccess,
+      entries: entries ?? this.entries,
+      size: size ?? this.size,
+      emptying: emptying ?? this.emptying,
     );
   }
 
   @override
-  List<Object?> get props => [loading, error, trashItems, operationSuccess];
+  List<Object?> get props => [loading, entries, size, emptying];
 }

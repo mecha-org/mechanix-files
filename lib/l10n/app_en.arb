@@ -4,38 +4,253 @@
   "homeDirectory": "Home directory",
   "home" : "Home",
   "documents" : "Documents",
-  "recent": "Recent",
+  "recent": "Recents",
+  "onThisDevice": "On this Device",
+  "music": "Music",
+  "videos": "Videos",
+  "usbDrive": "USB drive",
+  "usbDriveConnected": "USB drive connected",
+  "usbDriveRemoved": "USB drive removed",
+  "ok": "OK",
+  "allowFileTransfer": "Allow file transfer in its USB settings.",
+  "phoneNotSharing": "Allow file transfer",
   "hardDriveTitle": "Hard Drive",
   "root" : "Root ( / )",
   "fileInfo" : "Info",
   "rename" : "Rename",
   "select" : "Select",
-  "newFolder" : "New Folder",
+  "newFolder" : "New folder",
   "hideFiles" : "Hide hidden files",
   "showFiles" : "Show hidden files",  
   "type" : "Type",
   "size" : "Size",
+  "calculating": "Calculating…",
   "modified" : "Modified",
   "accessed" : "Accessed",
   "changed" : "Changed",
   "readable" : "Readable",
   "writable" : "Writable",
   "hidden" : "Hidden",
-  "emptySearchResultsMessage": "No matching results found",
   "emptyFolderMessage": "This folder is empty",
+  "emptyFolderHint": "Paste or create files here",
   "selectAll" : "Select all",
+  "sortBy": "Sort by",
+  "sortName": "Name",
+  "dateModified": "Date modified",
+  "apply": "Apply",
+  "crop": "Crop",
+  "rotate": "Rotate",
+  "discardChangesTitle": "Discard changes?",
+  "discardChangesMessage": "Your edit will be lost.",
+  "keepEditing": "Keep editing",
+  "discard": "Discard",
+  "imageEditFailed": "Couldn't save the edited image",
+  "cantShowImage": "Can't show this image",
+  "cantPlayVideo": "Can't play this video",
+  "cantOpenDocument": "Can't open this document",
+  "imageFileEmpty": "Image file is empty",
+  "searchInDocument": "Search in document",
+  "noMatches": "No matches",
+  "pageOfTotal": "Page {current} of {total}",
+  "@pageOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "matchOfTotal": "{current} of {total}",
+  "@matchOfTotal": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "matchOfTotalMore": "{current} of {total}+",
+  "@matchOfTotalMore": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "lineColumn": "Ln {line}, Col {column}",
+  "@lineColumn": {
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "column": {
+        "type": "int"
+      }
+    }
+  },
+  "fileSaved": "Saved",
+  "fileSaveFailed": "Couldn't save the file",
+  "cantEditFile": "This file can't be edited here",
+  "savedAs": "Saved as {name}",
+  "@savedAs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentSearches": "Recent",
+  "clearAll": "Clear all",
+  "checkSpellingAndRetry": "Check spelling and retry",
+  "searchTagPdf": "PDFs",
+  "searchTagImages": "Images",
+  "searchTagAudio": "Audio",
+  "searchTagVideo": "Videos",
+  "searchTagDocs": "Docs",
+  "searchTagZip": "Archives",
+  "searchIn": "Search in {folder}",
+  "@searchIn": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "noTagsMatch": "No tags match \"{tag}\"",
+  "@noTagsMatch": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "noResultsFor": "No results found for '{query}'",
+  "@noResultsFor": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "noResultsIn": "No results in {name}",
+  "@noResultsIn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "itemsSelected": "{count, plural, =1{1 item selected} other{{count} items selected}}",
+  "@itemsSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newFolderWithItems": "{count, plural, =1{New folder with 1 item} other{New folder with {count} items}}",
+  "@newFolderWithItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "copyTo" : "Copy to",
   "moveTo" : "Move to",
+  "openWith": "Open with",
+  "removeFromRecent": "Remove from Recent",
+  "cannotOpenFile": "No app can open this file",
+  "copyingItems": "{count, plural, =1{Copying 1 item · {percent}%} other{Copying {count} items · {percent}%}}",
+  "@copyingItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "copyCancelled": "Copy cancelled",
+  "movingItems": "{count, plural, =1{Moving 1 item · {percent}%} other{Moving {count} items · {percent}%}}",
+  "@movingItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "moveCancelled": "Move cancelled",
+  "readyToPaste": "{count, plural, =1{1 item ready to paste} other{{count} items ready to paste}}",
+  "@readyToPaste": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pictures": "Pictures",
+  "view": "View",
+  "itemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@itemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsMovedTo": "{count, plural, =1{1 item moved to {folder}} other{{count} items moved to {folder}}}",
+  "@itemsMovedTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
   "copy" : "Copy",
+  "cut": "Cut",
   "move" : "Move",
   "moveToTrash" : "Move to trash",
   "newFolderWithSingleItem" : "New folder with this item",
-  "paste" : "Paste here",
+  "paste" : "Paste",
   "cancel" : "Cancel",
   "replace" : "Replace",
   "skip" : "Skip",
+  "close": "Close",
+  "continueLabel": "Continue",
+  "fileAlreadyExists": "‘{name}’ already exists",
+  "@fileAlreadyExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "applyToAllFiles": "{count, plural, =1{Apply to 1 file} other{Apply to all {count} files}}",
+  "@applyToAllFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "skipAll" : "Skip all",
   "cannotMoveFileOverItself": "You cannot move a file over itself",
+  "cannotCopyIntoItself": "Can't copy a folder into itself",
   "moveItems": "{count, plural, =1{Move 1 item} other{Move {count} items}}",
   "@moveItems": {
     "placeholders": {
@@ -52,51 +267,191 @@
       }
     }
   },
-  "pasteInNewFolder": "{count, plural, =1{New folder with '1 item'} other{New folder with '{count} items'}}",
-  "@pasteInNewFolder": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "trash" : "Trash",
-  "moveToTrash": "Move to Trash",
   "moveItemToTrashConfirmation": "Move this item to Trash?",
   "moveItemsToTrashConfirmation": "Move selected items to Trash?",
-  "enterPdfPassword" : "Enter PDF password",
-  "enterPassword" : "Enter password",
-  "passwordError" : "Password can not be empty",
-  "fileLoadError" : "Failed to load file",
-  "emptyRecentFolderMessage" : "No recent files",
-  "unsupportedFileTypeErrorMessage" : "Unsupported file type",
-  "unsupportedFileTypeErrorMessageWithType": "Files of type \"{fileType}\" are not supported",
-  "@unsupportedFileTypeErrorMessageWithType": {
+  "moveNamedItemToTrash": "Move “{name}” to trash?",
+  "@moveNamedItemToTrash": {
     "placeholders": {
-      "fileType": {
+      "name": {
         "type": "String"
       }
     }
   },
-   "noSelection": "No selection",
-  "selectedItems": "{count} Selected",
-  "@selectedItems": {
+  "moveCountItemsToTrash": "Move {count} items to trash?",
+  "@moveCountItemsToTrash": {
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "copyMoveSingleItem": "{action} 1 item",
-  "@copyMoveSingleItem": {
+  "itemsMovedToTrash": "{count, plural, =1{Moved to trash} other{{count} items moved to trash}}",
+  "@itemsMovedToTrash": {
     "placeholders": {
-      "action": {}
+      "count": {
+        "type": "int"
+      }
     }
   },
-  "copyMoveMultipleItems": "{action} {count} items",
-  "@copyMoveMultipleItems": {
+  "itemsNotMovedToTrash": "{count, plural, =1{Couldn't move to trash} other{Couldn't move {count} items to trash}}",
+  "@itemsNotMovedToTrash": {
     "placeholders": {
-      "action": {},
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "openTrash": "Open trash",
+  "restore": "Restore",
+  "trashIsEmpty": "Trash is empty",
+  "itemsRestored": "{count, plural, =1{Restored} other{{count} items restored}}",
+  "@itemsRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsNotRestored": "{count, plural, =1{Couldn't restore} other{Couldn't restore {count} items}}",
+  "@itemsNotRestored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "delete": "Delete",
+  "deletePermanently": "Delete permanently",
+  "deleteNamedItem": "Delete “{name}”?",
+  "@deleteNamedItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotBeUndone": "This can't be undone.",
+  "fileWillBeDeletedPermanently": "This file will be deleted permanently.",
+  "folderWillBeDeletedPermanently": "This folder will be deleted permanently.",
+  "selectedWillBeDeletedPermanently": "Selected files will be deleted permanently.",
+  "deleteCountItems": "Delete {count} items?",
+  "@deleteCountItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyTrash": "Empty trash",
+  "deletingItems": "Deleting · {done} of {total}",
+  "@deletingItems": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "cantTrashNamedItem": "“{name}” can't be moved to trash. Delete it permanently?",
+  "@cantTrashNamedItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cantTrashCountItems": "{count} items can't be moved to trash. Delete them permanently?",
+  "@cantTrashCountItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyingTrash": "Emptying trash · {done} of {total}",
+  "@emptyingTrash": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyTrashQuestion": "Empty trash?",
+  "emptyTrashMessage": "All items in the trash will be permanently deleted",
+  "itemsDeleted": "{count, plural, =1{Deleted permanently} other{{count} items deleted permanently}}",
+  "@itemsDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsNotDeleted": "{count, plural, =1{Couldn't delete} other{Couldn't delete {count} items}}",
+  "@itemsNotDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unknownLocation": "Unknown location",
+  "enterPassword" : "Enter password",
+  "incorrectPassword": "Incorrect password. Try again.",
+  "fileLoadError" : "Failed to load file",
+  "emptyRecentFolderMessage" : "No recent files",
+  "unsupportedFileTypeErrorMessage" : "Unsupported file type.",
+  "cantOpenNamed": "Can't open {name}",
+  "@cantOpenNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noPermissionMessage": "You don't have permission.",
+  "fileMayBeDamaged": "File may be damaged.",
+  "notEnoughSpace": "Not enough space",
+  "spaceNeededFree": "Needs {needed} · {free} free",
+  "@spaceNeededFree": {
+    "placeholders": {
+      "needed": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceFree": "{free} free",
+  "@spaceFree": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "cantCopyHere": "Can't copy here",
+  "cantMoveHere": "Can't move here",
+  "cantMoveNamed": "Can't move {name}",
+  "@cantMoveNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cantExtractHere": "Can't extract here",
+  "cantCompressHere": "Can't compress here",
+   "noSelection": "No selection",
+  "selectedItems": "{count} selected",
+  "@selectedItems": {
+    "placeholders": {
       "count": {
         "type": "int"
       }
@@ -123,6 +478,14 @@
   "enterName": "Enter name",
   "nameCannotBeEmpty": "Name cannot be empty",
   "itemAlreadyExists": "An item with this name already exists",
+  "invalidName": "This name isn't allowed",
+  "invalidCharacters": "Can't use / \\ : * ? \" < > |",
+  "nameAlreadyExists": "Name already exists",
+  "createFolderFailed": "Couldn't create the folder",
+  "copyFailed": "Couldn't copy the items",
+  "moveFailed": "Couldn't move the items",
+  "renamed": "Renamed",
+  "undo": "Undo",
   "renameItem": "Rename '{name}'",
   "@renameItem": {
     "placeholders": {
@@ -139,6 +502,22 @@
   "replaceQuestion": "Would you like to replace?",
   "searchHint": "Search here",
   "noItemsMoved": "No items were moved",
+  "itemsCopied": "{count, plural, =1{1 item copied} other{{count} items copied}}",
+  "@itemsCopied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsMoved": "{count, plural, =1{1 item moved} other{{count} items moved}}",
+  "@itemsMoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "copiedItemsToFolder": "{count, plural, =1{Copied 1 item to {folderName}} other{Copied {count} items to {folderName}}}",
   "@copiedItemsToFolder": {
     "placeholders": {
@@ -158,12 +537,222 @@
     }
   },
   "noItemsCopied": "No items were copied",
-  "searchResults": "{count, plural, =0{No items} =1{1 item} other{{count} items}}",
-  "@searchResults": {
+  "itemCountWithSize": "{count, plural, =1{1 item} other{{count} items}} · {size}",
+  "@itemCountWithSize": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "notMounted": "Not mounted",
+  "mountFailed": "Couldn't open {name}",
+  "@mountFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mountFailedDamaged": "It needs repair, or its format isn't supported. Check it on another computer.",
+  "mountFailedNotAllowed": "You don't have permission to open it.",
+  "mountFailedNoFiles": "It has no files to open.",
+  "mountFailedOther": "Try unplugging it and plugging it in again.",
+  "cantBeOpened": "Can't be opened",
+  "ejected": "{name} can be removed",
+  "@ejected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ejectFailed": "Couldn't eject {name}",
+  "@ejectFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "created": "Created",
+  "location": "Location",
+  "permissions": "Permissions",
+  "folderType": "Folder",
+  "plainFileType": "File",
+  "readAndWrite": "Read & write",
+  "readOnly": "Read only",
+  "writeOnly": "Write only",
+  "noAccess": "No access",
+  "imageFileType": "{type} image",
+  "@imageFileType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "audioFileType": "{type} audio",
+  "@audioFileType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "videoFileType": "{type} video",
+  "@videoFileType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "spreadsheetFileType": "{type} spreadsheet",
+  "@spreadsheetFileType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "archiveFileType": "{type} archive",
+  "@archiveFileType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "documentFileType": "{type} document",
+  "@documentFileType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "otherFileType": "{type} file",
+  "@otherFileType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "extractNamed": "Extract {name}",
+  "@extractNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "extractTo": "Extract to",
+  "extractToEllipsis": "Extract to…",
+  "extractHere": "Extract here",
+  "extractingNamed": "Extracting {name} · {percent}%",
+  "@extractingNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsExtracted": "{count, plural, =1{1 item extracted} other{{count} items extracted}}",
+  "@itemsExtracted": {
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
-  }
+  },
+  "extractedTo": "Extracted to {folder}",
+  "@extractedTo": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "extractFailed": "Couldn't extract {name}",
+  "@extractFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "zipPasswordProtected": "{name} is password-protected",
+  "@zipPasswordProtected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "extractCancelled": "Extraction cancelled",
+  "extractInProgress": "Wait for the current extraction to finish",
+  "zipEmpty": "{name} is empty",
+  "@zipEmpty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compress": "Compress",
+  "compressItems": "{count, plural, =1{Compress 1 item} other{Compress {count} items}}",
+  "@compressItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "compressTo": "Compress to",
+  "archiveDefaultName": "Archive",
+  "compressingNamed": "Compressing {name} · {percent}%",
+  "@compressingNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "compressedTo": "Compressed to {name}",
+  "@compressedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compressFailed": "Couldn't create {name}",
+  "@compressFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compressUnreadable": "Couldn't read {name}",
+  "@compressUnreadable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "compressCancelled": "Compression cancelled",
+  "compressInProgress": "Wait for the current compression to finish"
 }

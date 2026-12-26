@@ -1,117 +1,129 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:file/file.dart';
+import 'package:file/local.dart';
+import 'package:file/memory.dart';
+import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/features/recents/blocs/recent_file_event.dart';
 import 'package:mechanix_files/features/recents/blocs/recent_file_state.dart';
 import 'package:mechanix_files/features/recents/blocs/recent_files_bloc.dart';
 import 'package:mechanix_files/features/recents/data/models/recent_files.dart';
 import 'package:mechanix_files/features/recents/data/repositories/recent_files_repository.dart';
-import 'package:mechanix_files/features/files_explorer/data/repositories/app_settings_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockRecentFilesRepository extends Mock implements RecentFilesRepository {}
 
-class MockAppSettingsRepository extends Mock implements AppSettingsRepository {}
-
-class MockFileSystem extends Mock implements FileSystem {}
-
-class MockFile extends Mock implements File {}
-
-class MockDirectory extends Mock implements Directory {}
-
 void main() {
   late RecentFilesBloc bloc;
   late MockRecentFilesRepository mockRecentRepo;
-  late MockAppSettingsRepository mockSettingsRepo;
+  late FileSystem fs;
+
+  final existing = RecentFile(
+    path: '/storage/existing.txt',
+    openedAt: DateTime(2026, 12, 24, 10),
+  );
+  final missing = RecentFile(
+    path: '/storage/missing.txt',
+    openedAt: DateTime(2026, 12, 24, 9),
+  );
 
   setUp(() {
-    mockRecentRepo = MockRecentFilesRepository();
-    mockSettingsRepo = MockAppSettingsRepository();
+    fs = MemoryFileSystem();
+    fs.file(existing.path).createSync(recursive: true);
+    AppFileSystem.instance = fs;
 
-    bloc = RecentFilesBloc(
-      recentFilesRepository: mockRecentRepo,
-      appSettingsRepository: mockSettingsRepo,
-    );
+    mockRecentRepo = MockRecentFilesRepository();
+    bloc = RecentFilesBloc(recentFilesRepository: mockRecentRepo);
   });
 
   tearDown(() {
     bloc.close();
+    AppFileSystem.instance = const LocalFileSystem();
   });
 
   group('RecentFilesBloc', () {
     test('initial state is correct', () {
-      expect(
-        bloc.state,
-        const RecentFileState(fileSystemList: [], loading: false, error: null),
-      );
+      expect(bloc.state, const RecentFileState());
     });
 
     blocTest<RecentFilesBloc, RecentFileState>(
-      'emits loaded recent files successfully when LoadRecentFiles is added',
+      'loads recent files, leaving out those that no longer exist',
       build: () {
-        when(() => mockRecentRepo.getRecentFiles()).thenAnswer(
-          (_) async => [
-            // fake recent model (must match your actual model type)
-            RecentFile(path: '/storage/file1.txt', openedAt: DateTime.now()),
-            RecentFile(path: '/storage/file2.txt', openedAt: DateTime.now()),
-          ],
-        );
-
+        when(
+          () => mockRecentRepo.getRecentFiles(),
+        ).thenAnswer((_) async => [existing, missing]);
         return bloc;
       },
       act: (bloc) => bloc.add(LoadRecentFiles()),
-      expect: () {
-        return [bloc.state.copyWith(loading: false, fileSystemList: [])];
-      },
-    );
-
-    blocTest<RecentFilesBloc, RecentFileState>(
-      'filters out non-existing files when LoadRecentFiles is called',
-      build: () {
-        when(() => mockRecentRepo.getRecentFiles()).thenAnswer(
-          (_) async => [
-            RecentFile(path: '/storage/existing.txt', openedAt: DateTime.now()),
-            RecentFile(path: '/storage/missing.txt', openedAt: DateTime.now()),
+      expect:
+          () => [
+            const RecentFileState(loading: true),
+            RecentFileState(files: [existing]),
           ],
-        );
-
-        return bloc;
-      },
-      act: (bloc) => bloc.add(LoadRecentFiles()),
-      expect: () {
-        return [bloc.state.copyWith(loading: false, fileSystemList: [])];
-      },
     );
 
     blocTest<RecentFilesBloc, RecentFileState>(
-      'does not crash and emits loading false on error in LoadRecentFiles',
+      'stops loading when reading the list fails',
       build: () {
         when(
           () => mockRecentRepo.getRecentFiles(),
         ).thenThrow(Exception('error'));
-
         return bloc;
       },
       act: (bloc) => bloc.add(LoadRecentFiles()),
-      expect: () => [bloc.state.copyWith(loading: false)],
+      expect:
+          () => [
+            const RecentFileState(loading: true),
+            const RecentFileState(),
+          ],
     );
 
     blocTest<RecentFilesBloc, RecentFileState>(
-      'calls repository when AddToRecentFiles is added',
+      'saves an opened file, then shows it at the top with its new time',
       build: () {
         when(
           () => mockRecentRepo.addRecentFile(any()),
         ).thenAnswer((_) async {});
-
+        when(
+          () => mockRecentRepo.getRecentFiles(),
+        ).thenAnswer((_) async => [existing]);
         return bloc;
       },
-      act: (bloc) => bloc.add(AddToRecentFiles('/storage/file1.txt')),
-      expect: () => [],
-      verify: (_) {
-        verify(
-          () => mockRecentRepo.addRecentFile('/storage/file1.txt'),
-        ).called(1);
+      act: (bloc) => bloc.add(AddToRecentFiles(existing.path)),
+      expect: () => [RecentFileState(files: [existing])],
+      verify:
+          (_) => verify(() => mockRecentRepo.addRecentFile(existing.path)).called(1),
+    );
+
+    final recentA = RecentFile(path: '/a.txt', openedAt: DateTime(2026));
+    final recentB = RecentFile(path: '/b.txt', openedAt: DateTime(2026));
+
+    blocTest<RecentFilesBloc, RecentFileState>(
+      'removes a file from the list and the repository',
+      build: () {
+        when(
+          () => mockRecentRepo.removeRecentFile(any()),
+        ).thenAnswer((_) async => true);
+        return bloc;
       },
+      seed: () => RecentFileState(files: [recentA, recentB]),
+      act: (bloc) => bloc.add(RemoveFromRecentFiles('/a.txt')),
+      expect: () => [RecentFileState(files: [recentB])],
+      verify:
+          (_) => verify(() => mockRecentRepo.removeRecentFile('/a.txt')).called(1),
+    );
+
+    blocTest<RecentFilesBloc, RecentFileState>(
+      'keeps a file listed when removing it could not be saved',
+      build: () {
+        when(
+          () => mockRecentRepo.removeRecentFile(any()),
+        ).thenAnswer((_) async => false);
+        return bloc;
+      },
+      seed: () => RecentFileState(files: [recentA, recentB]),
+      act: (bloc) => bloc.add(RemoveFromRecentFiles('/a.txt')),
+      expect: () => <RecentFileState>[],
     );
   });
 }

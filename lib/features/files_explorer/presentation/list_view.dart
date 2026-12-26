@@ -1,10 +1,8 @@
 import 'package:file/file.dart';
 import 'dart:ui';
 
-import 'package:ellipsized_text/ellipsized_text.dart';
-import 'package:mechanix_files/core/theme/app_theme.dart';
+import 'package:mechanix_files/core/utils/middle_ellipsis.dart';
 import 'package:mechanix_files/core/utils/commons.dart';
-import 'package:mechanix_files/core/widgets/check_box/circular_checkbox.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/commons.dart';
@@ -13,6 +11,7 @@ import 'package:mechanix_files/features/files_explorer/presentation/single_selec
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:widgets/widgets.dart';
 
 class ExplorerListSection extends StatelessWidget {
   final FileManagerController controller;
@@ -33,7 +32,8 @@ class ExplorerListSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.findAncestorStateOfType<FileExplorerPageState>();
-    final isSearching = state?.isSearching ?? false;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return ValueListenableBuilder<bool>(
       valueListenable: selectionModeNotifier,
@@ -45,17 +45,30 @@ class ExplorerListSection extends StatelessWidget {
               valueListenable: controller.paginatedEntities,
               builder: (context, entities, _) {
                 if (entities.isEmpty) {
-                  // Show message if folder is empty
+                  final l10n = AppLocalizations.of(context)!;
+
+                  // An empty folder, with a hint.
                   return Center(
-                    child: Text(
-                      isSearching
-                          ? AppLocalizations.of(
-                            context,
-                          )!.emptySearchResultsMessage
-                          : AppLocalizations.of(context)!.emptyFolderMessage,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppColors.onSurfaceVariant,
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l10n.emptyFolderMessage,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colorScheme.onSurface,
+                            fontFamily: MechanixFontFamily.geist,
+                            fontWeight: FontWeight.w300,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.emptyFolderHint,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontFamily: MechanixFontFamily.geist,
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -84,114 +97,69 @@ class ExplorerListSection extends StatelessWidget {
                         ), // spacing between items
                         child: GestureDetector(
                           onSecondaryTap:
-                              () => _handleContextMenu(
-                                context,
-                                entity,
-                                state,
-                                isSearching,
-                              ),
-
-                          onLongPress:
-                              () => _handleContextMenu(
-                                context,
-                                entity,
-                                state,
-                                isSearching,
-                              ),
-                          child: Material(
-                            color:
-                                isNew || isSelected
-                                    ? AppColors.backgroundVariant
-                                    : Colors.transparent,
-                            child: ListTile(
-                              minTileHeight: 64,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
-
-                              leading: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (isSelectionMode)
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 16),
-                                      child: CustomCircleCheckbox(
-                                        isChecked: isSelected,
-                                        onTap:
-                                            () => state?.toggleSelection(
-                                              entity.path,
-                                            ),
-                                      ),
-                                    ),
-
-                                  SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: Image.asset(
-                                      entity.iconPath,
-                                      fit: BoxFit.contain,
-                                      color: AppColors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              /// Title + Date
-                              title: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  EllipsizedText(
-                                    title,
-                                    type: EllipsisType.middle,
-                                    style:
-                                        Theme.of(context).textTheme.bodyLarge,
-                                  ),
-
-                                  const SizedBox(height: 2),
-
-                                  Text(
-                                    formatModifiedTime(context, modified),
-                                    style:
-                                        Theme.of(context).textTheme.labelSmall,
-                                  ),
-                                ],
-                              ),
-
-                              trailing:
-                                  FileManager.isDirectory(entity)
-                                      ? const Icon(
-                                        Icons.chevron_right,
-                                        color: AppColors.onSurfaceVariant,
-                                        size: 24,
-                                      )
-                                      : null,
-
-                              onTap: () async {
-                                if (isSelectionMode) {
-                                  state?.toggleSelection(entity.path);
-                                  return;
-                                }
-
-                                if (isSearching) {
-                                  state?.clearSearch();
-                                }
-
-                                if (FileManager.isDirectory(entity)) {
-                                  await controller.openDirectory(entity);
-                                } else {
-                                  handleFileTap(
-                                    context,
-                                    entity,
-                                    entity.path,
-                                    isSelectionMode,
-                                    state,
-                                    controller,
-                                  );
-                                }
-                              },
+                              () => _handleContextMenu(context, entity, state),
+                          child: MechanixListTile(
+                            selected: isNew || isSelected,
+                            selectedColor: colorScheme.surfaceContainerHigh,
+                            minHeight: 64,
+                            gap: 16,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 8,
                             ),
+                            leadingIconColor: colorScheme.onSurfaceVariant,
+                            leadingWidgets: [
+                              if (isSelectionMode)
+                                MechanixCheckbox(
+                                  value: isSelected,
+                                  onChanged:
+                                      (_) =>
+                                          state?.toggleSelection(entity.path),
+                                ),
+                              FileIconTile(icon: entity.iconPath),
+                            ],
+
+                            /// Title + Date
+                            label: MiddleEllipsisText(
+                              title,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                            supportingText: formatModifiedTime(
+                              context,
+                              modified,
+                            ),
+                            trailingWidgets: [
+                              if (FileManager.isDirectory(entity))
+                                Icon(
+                                  Icons.chevron_right,
+                                  color: colorScheme.onSurfaceVariant,
+                                  size: 24,
+                                ),
+                            ],
+                            onLongPress:
+                                () =>
+                                    _handleContextMenu(context, entity, state),
+                            onTap: () async {
+                              if (isSelectionMode) {
+                                state?.toggleSelection(entity.path);
+                                return;
+                              }
+
+                              if (FileManager.isDirectory(entity)) {
+                                await controller.openDirectory(entity);
+                              } else {
+                                handleFileTap(
+                                  context,
+                                  entity,
+                                  entity.path,
+                                  isSelectionMode,
+                                  state,
+                                  controller,
+                                );
+                              }
+                            },
                           ),
                         ),
                       );
@@ -210,12 +178,7 @@ class ExplorerListSection extends StatelessWidget {
     BuildContext context,
     FileSystemEntity entity,
     FileExplorerPageState? state,
-    bool isSearching,
   ) {
-    if (isSearching) {
-      state?.clearSearch();
-    }
-
     if (state == null) return;
 
     showSingleSelectActionsSheet(
@@ -223,6 +186,33 @@ class ExplorerListSection extends StatelessWidget {
       path: entity.path,
       controller: controller,
       state: state,
+    );
+  }
+}
+
+/// A file or folder icon on a small square tile, as in the design.
+class FileIconTile extends StatelessWidget {
+  final String icon;
+
+  const FileIconTile({super.key, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: ImageIcon(
+        AssetImage(icon),
+        size: 24,
+        color: colorScheme.onSurface,
+      ),
     );
   }
 }

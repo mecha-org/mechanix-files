@@ -1,23 +1,24 @@
-import 'package:hive/hive.dart';
+/// A file the user opened, stored in shared preferences as JSON.
+class RecentFile {
+  final String path;
+  final DateTime openedAt;
 
-part 'recent_files.g.dart';
+  const RecentFile({required this.path, required this.openedAt});
 
-const String recentFilesTable = "recentFilesTable";
+  factory RecentFile.fromJson(Map<String, dynamic> json) {
+    return RecentFile(
+      path: json['path'] as String,
+      openedAt: DateTime.parse(json['openedAt'] as String),
+    );
+  }
 
-@HiveType(typeId: 2)
-class RecentFile extends HiveObject {
-  @HiveField(0)
-  String path;
-
-  @HiveField(1)
-  DateTime openedAt;
-
-  RecentFile({required this.path, required this.openedAt});
+  Map<String, dynamic> toJson() => {
+    'path': path,
+    'openedAt': openedAt.toIso8601String(),
+  };
 
   @override
-  String toString() {
-    return 'RecentFile(path: $path, openedAt: $openedAt)';
-  }
+  String toString() => 'RecentFile(path: $path, openedAt: $openedAt)';
 
   RecentFile copyWith({String? path, DateTime? openedAt}) {
     return RecentFile(

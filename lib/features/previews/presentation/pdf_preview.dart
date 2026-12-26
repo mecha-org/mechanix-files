@@ -1,14 +1,18 @@
-import 'package:mechanix_files/core/constants/icons.dart';
-import 'package:mechanix_files/core/constants/path_constants.dart';
-import 'package:mechanix_files/core/widgets/custom_icon_button.dart';
-import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:mechanix_files/core/constants/path_constants.dart';
+import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
+import 'package:mechanix_files/features/files_explorer/presentation/name_sheet.dart';
+import 'package:mechanix_files/features/previews/presentation/document_viewer_bars.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
+import 'package:mechanix_files/features/search/presentation/search_widgets.dart';
+import 'package:mechanix_files/l10n/app_localizations.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_failure.dart';
+import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 
-import 'package:mechanix_files/core/theme/app_theme.dart';
-import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
-import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
-
+/// PDF viewer. Tapping the page shows or hides the bars: the top bar (back,
+/// name, Copy, Info) and a bottom bar with search, "Page N of M" and
+/// previous/next page. Search highlights matches and steps through them.
 class PdfPreview extends StatefulWidget {
   final String filePath;
   final FileExplorerPageState? state;
@@ -27,7 +31,25 @@ class PdfPreview extends StatefulWidget {
 
 class _PdfPreviewState extends State<PdfPreview> {
   final PdfViewerController _controller = PdfViewerController();
-  bool showError = false;
+
+  /// Created once the document is open: [PdfTextSearcher] needs a ready
+  /// controller.
+  PdfTextSearcher? _textSearcher;
+  PdfTextSearcher get _searcher => _textSearcher!;
+
+  /// Fixed list, so the viewer's params stay equal between builds.
+  late final List<PdfViewerPagePaintCallback> _paintCallbacks = [_paintMatches];
+
+  final _searchText = PlainTextEditingController();
+  final _searchFocus = FocusNode();
+
+  /// The document is open; until then the bars stay visible (also when it
+  /// fails to open, so Back is reachable).
+  bool _ready = false;
+  bool _showBars = false;
+  bool _searching = false;
+  int _pageNumber = 1;
+  int _pageCount = 0;
 
   @override
   void initState() {
@@ -36,144 +58,259 @@ class _PdfPreviewState extends State<PdfPreview> {
     Pdfrx.pdfiumModulePath = AppPaths.pdfiumModulePath;
   }
 
-  Future<String?> showPasswordSheet() async {
-    final TextEditingController controllerText = TextEditingController();
-    final FocusNode focusNode = FocusNode();
+  @override
+  void dispose() {
+    _textSearcher?.removeListener(_onSearchChanged);
+    _textSearcher?.dispose();
+    _searchText.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
 
-    return showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setState) {
-            final text = controllerText.text.trim();
-            final isEmpty = text.isEmpty;
+  void _onSearchChanged() {
+    if (mounted) setState(() {});
+  }
 
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              ),
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.backgroundVariantDark,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                ),
-                padding: const EdgeInsets.only(left: 16, right: 16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Divider(
-                      height: 1,
-                      color: AppColors.backgroundVariant,
-                    ),
+  void _onViewerReady(PdfDocument document, PdfViewerController controller) {
+    _textSearcher ??= PdfTextSearcher(_controller)
+      ..addListener(_onSearchChanged);
+    setState(() {
+      _ready = true;
+      _pageCount = document.pages.length;
+      _pageNumber = controller.pageNumber ?? 1;
+    });
+  }
 
-                    const SizedBox(height: 12),
+  void _paintMatches(Canvas canvas, Rect pageRect, PdfPage page) =>
+      _textSearcher?.pageTextMatchPaintCallback(canvas, pageRect, page);
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          AppLocalizations.of(context)!.enterPdfPassword,
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                        CustomIconButton.icon(
-                          iconData: Icons.close,
-                          onPressed: () {
-                            Navigator.pop(ctx, null);
-                          },
-                        ),
-                      ],
-                    ),
+  void _onPageChanged(int? pageNumber) {
+    if (pageNumber != null && pageNumber != _pageNumber) {
+      setState(() => _pageNumber = pageNumber);
+    }
+  }
 
-                    const SizedBox(height: 12),
+  /// A tap on the page shows or hides the bars; links still work.
+  bool _onGeneralTap(
+    BuildContext context,
+    PdfViewerController controller,
+    PdfViewerGeneralTapHandlerDetails details,
+  ) {
+    if (details.type == PdfViewerGeneralTapType.tap) {
+      // Also while searching; hiding the bars closes the keyboard.
+      if (_showBars) _searchFocus.unfocus();
+      setState(() => _showBars = !_showBars);
+    }
+    return false;
+  }
 
-                    const Divider(
-                      height: 1,
-                      color: AppColors.backgroundVariant,
-                    ),
+  void _goToPage(int pageNumber) {
+    if (pageNumber < 1 || pageNumber > _pageCount) return;
+    _controller.goToPage(pageNumber: pageNumber);
+  }
 
-                    const SizedBox(height: 12),
+  void _startSearch() {
+    setState(() {
+      _searching = true;
+      _showBars = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
 
-                    TextField(
-                      controller: controllerText,
-                      focusNode: focusNode,
-                      autofocus: true,
-                      obscureText: true,
-                      onChanged:
-                          (_) => setState(() {
-                            showError = true;
-                          }),
-                      textInputAction: TextInputAction.done,
-                      decoration: InputDecoration(
-                        hintText: AppLocalizations.of(context)!.enterPassword,
-                        errorText:
-                            showError && isEmpty
-                                ? AppLocalizations.of(context)!.passwordError
-                                : null,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        suffixIcon: CustomIconButton.asset(
-                          assetPath: FileIcons.clear,
-                          onPressed: controllerText.clear,
-                        ),
-                      ),
-                      onSubmitted: (_) {
-                        Navigator.pop(ctx, controllerText.text.trim());
-                      },
-                    ),
+  void _stopSearch() {
+    _searchText.clear();
+    _textSearcher?.resetTextSearch();
+    setState(() => _searching = false);
+  }
 
-                    const SizedBox(height: 12),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+  void _onSearchTextChanged(String text) {
+    if (text.trim().isEmpty) {
+      _searcher.resetTextSearch();
+    } else {
+      _searcher.startTextSearch(text.trim());
+    }
+    setState(() {});
+  }
+
+  /// Moves to another match, then updates "N of M" (moving doesn't notify).
+  Future<void> _step(Future<int> Function() move) async {
+    await move();
+    if (mounted) setState(() {});
+  }
+
+  /// X: clears the search, or closes it when there is nothing to clear.
+  void _clearSearch() {
+    if (_searchText.text.isEmpty) {
+      _stopSearch();
+      return;
+    }
+    _searchText.clear();
+    _searcher.resetTextSearch();
+    _searchFocus.requestFocus();
+    setState(() {});
+  }
+
+  /// Asks for the password in the name sheet style (file name, back, ✓).
+  /// A wrong password keeps the sheet open with "Incorrect password. Try
+  /// again."; null when closed with back.
+  Future<String?> showPasswordSheet() {
+    final l10n = AppLocalizations.of(context)!;
+    return showNameSheet(
+      context,
+      title: p.basename(widget.filePath),
+      initialName: '',
+      showBack: true,
+      obscureText: true,
+      trimInput: false,
+      hintText: l10n.enterPassword,
+      fieldKey: const ValueKey('pdf_password_field'),
+      onSave:
+          (password) async =>
+              await _isPasswordCorrect(password)
+                  ? null
+                  : l10n.incorrectPassword,
     );
+  }
+
+  /// Opens the file once with [password] to check it.
+  Future<bool> _isPasswordCorrect(String password) async {
+    var tried = false;
+    try {
+      final document = await PdfDocument.openFile(
+        widget.filePath,
+        firstAttemptByEmptyPassword: false,
+        passwordProvider: () {
+          if (tried) return null;
+          tried = true;
+          return password;
+        },
+      );
+      await document.dispose();
+      return true;
+    } on PdfPasswordException {
+      return false;
+    } catch (_) {
+      return true;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: Text(widget.filePath.split('/').last),
-      ),
-      body: PdfViewer.file(
-        widget.filePath,
-        controller: _controller,
+    final colorScheme = Theme.of(context).colorScheme;
+    final barsVisible = _showBars || !_ready;
 
-        passwordProvider: () async {
-          final result = await showPasswordSheet();
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _stopSearch();
+      },
+      child: Scaffold(
+        backgroundColor: colorScheme.surfaceContainerLowest,
+        extendBodyBehindAppBar: true,
+        extendBody: true,
+        appBar:
+            !barsVisible
+                ? null
+                : _searching
+                ? buildDocumentSearchAppBar(
+                  context: context,
+                  keyPrefix: 'pdf',
+                  controller: _searchText,
+                  focusNode: _searchFocus,
+                  onBack: _stopSearch,
+                  onClear: _clearSearch,
+                  onChanged: _onSearchTextChanged,
+                  onSubmitted: () => _step(_searcher.goToNextMatch),
+                )
+                : buildPreviewAppBar(
+                  context: context,
+                  path: widget.filePath,
+                  state: widget.state,
+                  rootContext: widget.rootContext,
+                  backgroundColor: colorScheme.surfaceContainer,
+                ),
+        bottomNavigationBar:
+            barsVisible && _ready ? _buildBottomBar(context) : null,
+        body: PdfViewer.file(
+          widget.filePath,
+          controller: _controller,
 
-          if (result == null) {
-            if (mounted) Navigator.pop(context);
-            return null;
-          }
+          passwordProvider: () async {
+            final result = await showPasswordSheet();
 
-          return result;
-        },
+            if (result == null) {
+              if (mounted) Navigator.pop(context);
+              return null;
+            }
 
-        firstAttemptByEmptyPassword: true,
-        params: PdfViewerParams(
-          backgroundColor: AppColors.surface,
-          errorBannerBuilder: (context, error, stack, document) {
-            return const SizedBox.shrink();
+            return result;
           },
+
+          firstAttemptByEmptyPassword: true,
+          params: PdfViewerParams(
+            backgroundColor: colorScheme.surfaceContainerLowest,
+            matchTextColor: colorScheme.primary.withValues(alpha: 0.25),
+            activeMatchTextColor: colorScheme.primary.withValues(alpha: 0.5),
+            pagePaintCallbacks: _paintCallbacks,
+            onViewerReady: _onViewerReady,
+            onPageChanged: _onPageChanged,
+            onGeneralTap: _onGeneralTap,
+            // Failed to open (not a closed password sheet: that already
+            // left the preview).
+            errorBannerBuilder: (_, error, stack, document) {
+              reportDamaged(this.context);
+              return const SizedBox.shrink();
+            },
+          ),
         ),
       ),
+    );
+  }
 
-      bottomNavigationBar: PreviewActionBar(
-        path: widget.filePath,
-        state: widget.state,
-        rootContext: widget.rootContext,
-      ),
+  /// Viewing: search, "Page N of M", previous/next page.
+  /// Searching: "N of M" (or "No matches"), previous/next match.
+  Widget _buildBottomBar(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    final String label;
+    final VoidCallback? onPrevious;
+    final VoidCallback? onNext;
+
+    if (_searching) {
+      final count = _searcher.matches.length;
+      final index = _searcher.currentIndex;
+      final query = _searchText.text.trim();
+      if (count > 0) {
+        label = l10n.matchOfTotal((index ?? 0) + 1, count);
+      } else if (query.isNotEmpty && !_searcher.isSearching) {
+        label = l10n.noMatches;
+      } else {
+        label = '';
+      }
+      onPrevious =
+          count > 0 && (index ?? 0) > 0
+              ? () => _step(_searcher.goToPrevMatch)
+              : null;
+      onNext =
+          count > 0 && (index ?? 0) < count - 1
+              ? () => _step(_searcher.goToNextMatch)
+              : null;
+    } else {
+      label = l10n.pageOfTotal(_pageNumber, _pageCount);
+      onPrevious = _pageNumber > 1 ? () => _goToPage(_pageNumber - 1) : null;
+      onNext =
+          _pageNumber < _pageCount ? () => _goToPage(_pageNumber + 1) : null;
+    }
+
+    return DocumentBottomBar(
+      keyPrefix: 'pdf',
+      searching: _searching,
+      label: label,
+      onSearch: _startSearch,
+      onPrevious: onPrevious,
+      onNext: onNext,
     );
   }
 }

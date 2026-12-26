@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/conflict_resolution_strategy.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/copy_progress.dart';
 
 abstract class FilesEvent extends Equatable {
   @override
@@ -41,11 +42,15 @@ class Copy extends FilesEvent {
   final FileManagerController? controller;
   final Completer<void>? completer;
 
+  /// Reports progress and lets the copy be cancelled.
+  final CopyProgress? progress;
+
   Copy({
     required this.sourcePaths,
     required this.destinationPath,
     required this.controller,
     this.completer,
+    this.progress,
   });
 }
 
@@ -75,10 +80,15 @@ class Move extends FilesEvent {
   final String destinationPath;
   final Completer<void>? completer;
 
+  /// Reports progress of moves to another storage, and lets them be
+  /// cancelled.
+  final CopyProgress? progress;
+
   Move({
     required this.sourcePaths,
     required this.destinationPath,
     this.completer,
+    this.progress,
   });
 }
 
@@ -111,13 +121,16 @@ class ToggleHiddenFiles extends FilesEvent {
   ToggleHiddenFiles();
 }
 
-class CancelExtractMode extends FilesEvent {}
+/// Sorts folders by [sortBy] (a [SortBy] name) and saves it.
+class ChangeSort extends FilesEvent {
+  final String sortBy;
+  final bool ascending;
 
-class SearchFilesInDirectory extends FilesEvent {
-  final String path;
-  final String query;
+  ChangeSort(this.sortBy, {required this.ascending});
 
-  SearchFilesInDirectory(this.path, this.query);
+  @override
+  List<Object?> get props => [sortBy, ascending];
 }
 
-class ClearSearchResults extends FilesEvent {}
+class CancelExtractMode extends FilesEvent {}
+

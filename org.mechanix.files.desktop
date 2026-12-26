@@ -2,9 +2,10 @@
 Type=Application
 Name=Mechanix Files
 Comment=File manager for Mechanix OS
-Exec=mechanix_files -s 1
+Exec=mechanix_files %U -k
 Icon=org.mechanix.files
 Terminal=false
 Categories=Utility;FileManager;
+MimeType=inode/directory;application/pdf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;image/png;image/jpeg;image/webp;image/svg+xml;image/gif;image/bmp;audio/mpeg;audio/x-wav;audio/wav;audio/flac;audio/mp4;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;video/mp4;video/x-matroska;video/x-msvideo;video/quicktime;video/x-ms-wmv;text/plain;text/markdown;text/x-dart;application/x-wine-extension-ini;text/x-ini;application/x-yaml;application/yaml;application/sql;application/json;text/x-java;text/x-csrc;text/x-c++src;application/javascript;text/javascript;text/x-python;text/x-python3;application/toml;application/x-ruby;application/xml;text/rust;application/x-shellscript;
 StartupNotify=true
 StartupWMClass=org.mechanix.files
