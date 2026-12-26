@@ -19,6 +19,7 @@ import 'package:mechanix_files/features/previews/presentation/image.dart'
 import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
 import 'package:mechanix_files/features/search/presentation/search_widgets.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_failure.dart';
 import 'package:path/path.dart' as p;
 import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/styles/atom-one-dark.dart';
@@ -141,7 +142,9 @@ class _CodePreviewState extends State<CodePreview> {
         _canEdit = decoded.canEdit;
       });
     } catch (_) {
-      if (mounted) setState(() => _hasError = true);
+      if (!mounted) return;
+      setState(() => _hasError = true);
+      reportDamaged(context);
     }
   }
 

@@ -29,6 +29,10 @@ class FileConflict {
 }
 
 class PasteHandler {
+  /// A paste is running.
+  static bool _pasting = false;
+
+  /// Pastes the copied or cut items; ignored while a paste runs.
   static Future<void> handlePaste({
     required BuildContext context,
     required FilesState state,
@@ -40,24 +44,56 @@ class PasteHandler {
     /// successful move, e.g. to offer VIEW.
     void Function(int movedCount)? onMoved,
   }) async {
+    if (_pasting) return;
+    _pasting = true;
+    try {
+      await _paste(
+        context: context,
+        state: state,
+        controller: controller,
+        reload: reload,
+        moveFilepath: moveFilepath,
+        onMoved: onMoved,
+      );
+    } finally {
+      _pasting = false;
+    }
+  }
+
+  static Future<void> _paste({
+    required BuildContext context,
+    required FilesState state,
+    required FileManagerController controller,
+    required VoidCallback reload,
+    String? moveFilepath,
+    void Function(int movedCount)? onMoved,
+  }) async {
     final bloc = context.read<FilesBloc>();
     final targetPath = controller.getPathNotifier.value;
 
     /// ---------------- Single item FLOW ----------------
     if (moveFilepath != null && moveFilepath.isNotEmpty) {
+      final l10n = AppLocalizations.of(context)!;
       final completer = Completer<void>();
 
       totalMovedCount = 1;
 
+      final bar = PasteProgressBar(
+        context,
+        (percent) => l10n.movingItems(1, percent),
+      );
       bloc.add(
         Move(
           sourcePaths: [moveFilepath],
           destinationPath: targetPath,
           completer: completer,
+          progress: bar.progress,
         ),
       );
 
       final outcome = await waitForPaste(bloc, completer);
+      final cancelled = bar.cancelled;
+      bar.close();
       if (!context.mounted || outcome == PasteOutcome.conflicts) return;
       if (outcome == PasteOutcome.failed) {
         // The error listener shows "Couldn't move the items".
@@ -65,7 +101,9 @@ class PasteHandler {
         return;
       }
 
-      if (totalMovedCount != null && totalMovedCount! > 0) {
+      if (cancelled) {
+        showAppSnackbar(context, l10n.moveCancelled);
+      } else if (totalMovedCount != null && totalMovedCount! > 0) {
         if (onMoved != null) {
           onMoved(1);
         } else {
@@ -106,16 +144,24 @@ class PasteHandler {
       }
 
       totalMovedCount = movePathCount;
+      final l10n = AppLocalizations.of(context)!;
       final completer = Completer<void>();
+      final bar = PasteProgressBar(
+        context,
+        (percent) => l10n.movingItems(movePathCount, percent),
+      );
       bloc.add(
         Move(
           sourcePaths: state.movedPaths,
           destinationPath: targetPath,
           completer: completer,
+          progress: bar.progress,
         ),
       );
 
       final outcome = await waitForPaste(bloc, completer);
+      final cancelled = bar.cancelled;
+      bar.close();
       if (!context.mounted || outcome == PasteOutcome.conflicts) return;
       if (outcome == PasteOutcome.failed) {
         // The cut items stay ready to paste, to try again.
@@ -126,13 +172,12 @@ class PasteHandler {
       bloc.add(CancelMoveMode());
       reload();
 
-      if (onMoved != null) {
+      if (cancelled) {
+        showAppSnackbar(context, l10n.moveCancelled);
+      } else if (onMoved != null) {
         onMoved(movePathCount);
       } else {
-        showAppSnackbar(
-          context,
-          AppLocalizations.of(context)!.itemsMoved(movePathCount),
-        );
+        showAppSnackbar(context, l10n.itemsMoved(movePathCount));
       }
 
       totalMovedCount = null;
@@ -158,30 +203,15 @@ class PasteHandler {
         return;
       }
 
+
       final completer = Completer<void>();
       final copyPathCount = state.copiedPaths.length;
       totalCopiedCount = copyPathCount;
 
-      final progress = CopyProgress();
-      final label = ValueNotifier(l10n.copyingItems(copyPathCount, 0));
-      progress.fraction.addListener(() {
-        label.value = l10n.copyingItems(
-          copyPathCount,
-          (progress.fraction.value * 100).round(),
-        );
-      });
-
-      // Only for copies that take a moment, so quick ones don't flash.
-      MechanixSnackbarController? bar;
-      final showTimer = Timer(const Duration(milliseconds: 300), () {
-        if (!context.mounted) return;
-        bar = showProgressSnackbar(
-          context,
-          label,
-          actionLabel: l10n.cancel.toUpperCase(),
-          onAction: progress.cancel,
-        );
-      });
+      final bar = PasteProgressBar(
+        context,
+        (percent) => l10n.copyingItems(copyPathCount, percent),
+      );
 
       bloc.add(
         Copy(
@@ -189,7 +219,7 @@ class PasteHandler {
           destinationPath: targetPath,
           controller: controller,
           completer: completer,
-          progress: progress,
+          progress: bar.progress,
         ),
       );
 
@@ -197,11 +227,8 @@ class PasteHandler {
       // about them and shows the result instead.
       final outcome = await waitForPaste(bloc, completer);
 
-      showTimer.cancel();
-      bar?.close();
-      final cancelled = progress.isCancelled;
-      progress.dispose();
-      label.dispose();
+      final cancelled = bar.cancelled;
+      bar.close();
 
       if (!context.mounted || outcome == PasteOutcome.conflicts) return;
       if (outcome == PasteOutcome.failed) {
@@ -386,6 +413,42 @@ Future<void> resolveCopyConflicts({
       controller: controller,
     ),
   );
+}
+
+/// "Copying 3 items · 45%" (or Moving) with CANCEL while a paste runs;
+/// shown only after a moment, so quick ones don't flash.
+class PasteProgressBar {
+  final CopyProgress progress = CopyProgress();
+  final ValueNotifier<String> _label;
+  late final Timer _showTimer;
+  MechanixSnackbarController? _bar;
+
+  PasteProgressBar(BuildContext context, String Function(int percent) label)
+    : _label = ValueNotifier(label(0)) {
+    progress.fraction.addListener(() {
+      _label.value = label((progress.fraction.value * 100).round());
+    });
+    final cancelLabel = AppLocalizations.of(context)!.cancel.toUpperCase();
+    _showTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!context.mounted) return;
+      _bar = showProgressSnackbar(
+        context,
+        _label,
+        actionLabel: cancelLabel,
+        onAction: progress.cancel,
+      );
+    });
+  }
+
+  bool get cancelled => progress.isCancelled;
+
+  /// Hides the bar; call once, when the paste ends.
+  void close() {
+    _showTimer.cancel();
+    _bar?.close();
+    progress.dispose();
+    _label.dispose();
+  }
 }
 
 /// How a copy or move sent to the bloc ended.

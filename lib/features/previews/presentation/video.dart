@@ -5,6 +5,7 @@ import 'package:mechanix_files/features/files_explorer/presentation/file_explore
 import 'package:mechanix_files/features/previews/presentation/media_controls.dart';
 import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_failure.dart';
 import 'package:video_player/video_player.dart';
 
 /// Video player. Starts playing full screen; a tap shows the top bar and
@@ -69,7 +70,9 @@ class _VideoPreviewState extends State<VideoPreview> {
       });
       await _controller.play();
     } catch (_) {
-      if (mounted) setState(() => _hasError = true);
+      if (!mounted) return;
+      setState(() => _hasError = true);
+      reportDamaged(context);
     }
   }
 
@@ -79,7 +82,10 @@ class _VideoPreviewState extends State<VideoPreview> {
     if (!mounted) return;
     final value = _controller.value;
     if (value.hasError) {
-      if (!_hasError) setState(() => _hasError = true);
+      if (!_hasError) {
+        setState(() => _hasError = true);
+        reportDamaged(context);
+      }
       return;
     }
     if (_seekTarget == null) _position.value = value.position;

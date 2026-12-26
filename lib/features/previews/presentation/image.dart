@@ -11,6 +11,7 @@ import 'package:mechanix_files/features/previews/data/image_edit.dart';
 import 'package:mechanix_files/features/previews/presentation/crop_frame.dart';
 import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_failure.dart';
 import 'package:path/path.dart' as p;
 import 'package:photo_view/photo_view.dart';
 import 'package:widgets/widgets.dart';
@@ -88,7 +89,9 @@ class _ImagePreviewState extends State<ImagePreview> {
         }
       }
     } catch (_) {
-      // Unreadable: shown as empty.
+      // Read or decode failed.
+      if (mounted) reportDamaged(context);
+      return;
     }
     if (!mounted) return;
     setState(() {
@@ -97,6 +100,8 @@ class _ImagePreviewState extends State<ImagePreview> {
       _imageSize = size;
       _loaded = true;
     });
+    // Has content but can't be decoded; an empty file stays as "empty".
+    if (!_canShow && bytes != null) reportDamaged(context);
   }
 
   /// [bytes] decoded at no more than twice the screen's longest side, so a
@@ -214,9 +219,12 @@ class _ImagePreviewState extends State<ImagePreview> {
     // goes on the screen's overlay, so it stays when this route is replaced.
     widget.state?.controller.reload();
     showAppSnackbar(context, l10n.savedAs(p.basename(target)));
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => ImagePreview(imagePath: target, state: widget.state),
+    unawaited(
+      openPreview(
+        context,
+        target,
+        (_) => ImagePreview(imagePath: target, state: widget.state),
+        replace: true,
       ),
     );
   }

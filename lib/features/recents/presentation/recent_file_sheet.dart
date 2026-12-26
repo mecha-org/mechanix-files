@@ -177,7 +177,7 @@ class RecentFileSheet extends StatelessWidget {
     final result = await OpenWithService.openWith(path);
     if (result != OpenWithResult.failed || !state.mounted) return;
     if (hasInAppPreview(path)) {
-      handleTap(state.context, path, state);
+      await handleTap(state.context, path, state);
     } else {
       showAppSnackbar(state.context, l10n.cannotOpenFile);
     }

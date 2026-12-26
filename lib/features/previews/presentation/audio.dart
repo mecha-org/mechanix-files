@@ -9,6 +9,7 @@ import 'package:mechanix_files/features/files_explorer/presentation/file_explore
 import 'package:mechanix_files/features/previews/data/audio_artwork.dart';
 import 'package:mechanix_files/features/previews/presentation/media_controls.dart';
 import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_failure.dart';
 
 /// Audio player over the artwork (or a music note). Starts playing with the
 /// top bar and controls shown; a tap toggles them.
@@ -86,7 +87,9 @@ class _AudioPreviewState extends State<AudioPreview> {
       // Some backends send the duration late.
       await _knownDuration();
     } catch (_) {
-      if (mounted) setState(() => _hasError = true);
+      if (!mounted) return;
+      setState(() => _hasError = true);
+      reportDamaged(context);
     }
   }
 

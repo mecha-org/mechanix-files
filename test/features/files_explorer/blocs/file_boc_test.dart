@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io' as io;
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:file/file.dart';
 import 'package:mechanix_files/features/files_explorer/blocs/file_boc.dart';
@@ -5,7 +8,10 @@ import 'package:mechanix_files/features/files_explorer/blocs/file_event.dart';
 import 'package:mechanix_files/features/files_explorer/blocs/file_state.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/app_settings.dart';
+import 'package:mechanix_files/core/utils/storage_space.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/conflict_resolution_strategy.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/copy_progress.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/file_operation_error.dart';
 import 'package:mechanix_files/features/files_explorer/data/repositories/app_settings_repository.dart';
 import 'package:mechanix_files/features/files_explorer/data/repositories/file_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +35,16 @@ void main() {
     mockSettingsRepository = MockAppSettingsRepository();
     mockController = MockFileManagerController();
 
+    // Nothing stops a copy or move unless a test says so.
+    when(
+      () => mockFileRepository.checkBeforeStart(
+        any(),
+        any(),
+        any(),
+        progress: any(named: 'progress'),
+      ),
+    ).thenAnswer((_) async => null);
+
     bloc = FilesBloc(
       fileRepository: mockFileRepository,
       appSettingsRepository: mockSettingsRepository,
@@ -37,6 +53,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(ConflictResolutionStrategy.replace);
+    registerFallbackValue(FileOperation.copy);
   });
 
   tearDown(() {
@@ -521,5 +538,166 @@ void main() {
         ).called(1);
       },
     );
+  });
+
+  group('copy and move errors', () {
+    const noRoom = FileOperationError(
+      operation: FileOperation.copy,
+      kind: FileErrorKind.noSpace,
+      failedEnd: TransferEnd.destination,
+      destination: '/usb',
+      needed: 2000,
+      space: StorageSpace(total: 4000, free: 500),
+    );
+
+    blocTest<FilesBloc, FilesState>(
+      'a copy blocked before starting copies nothing',
+      build: () {
+        when(
+          () => mockFileRepository.checkBeforeStart(
+        any(),
+        any(),
+        any(),
+        progress: any(named: 'progress'),
+      ),
+        ).thenAnswer((_) async => noRoom);
+        return bloc;
+      },
+      act:
+          (bloc) => bloc.add(
+            Copy(
+              sourcePaths: const ['/home/video.mp4'],
+              destinationPath: '/usb',
+              controller: mockController,
+            ),
+          ),
+      expect:
+          () => [
+            isA<FilesState>().having((s) => s.loading, 'loading', true),
+            isA<FilesState>()
+                .having((s) => s.loading, 'loading', false)
+                .having((s) => s.error, 'error', startsWith('Failed to copy'))
+                .having((s) => s.operationError, 'operationError', noRoom),
+          ],
+      verify: (_) {
+        verifyNever(
+          () => mockFileRepository.copyEntities(
+            any(),
+            any(),
+            strategy: any(named: 'strategy'),
+            progress: any(named: 'progress'),
+          ),
+        );
+      },
+    );
+
+    blocTest<FilesBloc, FilesState>(
+      'an unreadable source is reported as the source',
+      build: () {
+        when(
+          () => mockFileRepository.entityExists(any()),
+        ).thenAnswer((_) async => false);
+        when(
+          () => mockFileRepository.copyEntities(
+            any(),
+            any(),
+            strategy: any(named: 'strategy'),
+            progress: any(named: 'progress'),
+          ),
+        ).thenThrow(
+          const TransferException(
+            TransferEnd.source,
+            '/home/project/secret',
+            io.FileSystemException(
+              'Cannot open file',
+              '/home/project/secret',
+              io.OSError('Permission denied', 13),
+            ),
+          ),
+        );
+        return bloc;
+      },
+      act:
+          (bloc) => bloc.add(
+            Copy(
+              sourcePaths: const ['/home/project'],
+              destinationPath: '/home/docs',
+              controller: mockController,
+            ),
+          ),
+      skip: 1,
+      expect:
+          () => [
+            isA<FilesState>().having(
+              (s) => s.operationError,
+              'operationError',
+              const FileOperationError(
+                operation: FileOperation.copy,
+                kind: FileErrorKind.noPermission,
+                failedEnd: TransferEnd.source,
+                destination: '/home/docs',
+                path: '/home/project/secret',
+              ),
+            ),
+          ],
+    );
+
+    final completer = Completer<void>();
+    final progress = CopyProgress();
+
+    blocTest<FilesBloc, FilesState>(
+      'a cancelled move ends without asking about name conflicts',
+      build: () {
+        when(
+          () => mockFileRepository.entityExists(any()),
+        ).thenAnswer((call) async => call.positionalArguments.first == '/usb/b.txt');
+        when(
+          () => mockFileRepository.moveEntities(
+            any(),
+            any(),
+            strategy: any(named: 'strategy'),
+            progress: any(named: 'progress'),
+          ),
+        ).thenAnswer((_) async => progress.cancel());
+        return bloc;
+      },
+      act:
+          (bloc) => bloc.add(
+            Move(
+              sourcePaths: const ['/home/a.txt', '/home/b.txt'],
+              destinationPath: '/usb',
+              completer: completer,
+              progress: progress,
+            ),
+          ),
+      skip: 1,
+      expect:
+          () => [
+            isA<FilesState>()
+                .having((s) => s.loading, 'loading', false)
+                .having((s) => s.conflictingPaths, 'conflictingPaths', isEmpty),
+          ],
+      verify: (_) {
+        expect(completer.isCompleted, isTrue);
+        verify(
+          () => mockFileRepository.moveEntities(
+            ['/home/a.txt'],
+            '/usb',
+            strategy: ConflictResolutionStrategy.replace,
+            progress: progress,
+          ),
+        ).called(1);
+      },
+    );
+
+    test('clearing the error clears its details', () {
+      const failed = FilesState(
+        conflictDestinationPath: '',
+        error: 'Failed to copy: x',
+        operationError: noRoom,
+      );
+      expect(failed.copyWith(loading: true).operationError, noRoom);
+      expect(failed.copyWith(error: null).operationError, isNull);
+    });
   });
 }

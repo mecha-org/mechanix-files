@@ -586,6 +586,18 @@ abstract class AppLocalizations {
   /// **'Copy cancelled'**
   String get copyCancelled;
 
+  /// No description provided for @movingItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Moving 1 item · {percent}%} other{Moving {count} items · {percent}%}}'**
+  String movingItems(int count, int percent);
+
+  /// No description provided for @moveCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Move cancelled'**
+  String get moveCancelled;
+
   /// No description provided for @readyToPaste.
   ///
   /// In en, this message translates to:
@@ -931,14 +943,74 @@ abstract class AppLocalizations {
   /// No description provided for @unsupportedFileTypeErrorMessage.
   ///
   /// In en, this message translates to:
-  /// **'Unsupported file type'**
+  /// **'Unsupported file type.'**
   String get unsupportedFileTypeErrorMessage;
 
-  /// No description provided for @unsupportedFileTypeErrorMessageWithType.
+  /// No description provided for @cantOpenNamed.
   ///
   /// In en, this message translates to:
-  /// **'Files of type \"{fileType}\" are not supported'**
-  String unsupportedFileTypeErrorMessageWithType(String fileType);
+  /// **'Can\'t open {name}'**
+  String cantOpenNamed(String name);
+
+  /// No description provided for @noPermissionMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission.'**
+  String get noPermissionMessage;
+
+  /// No description provided for @fileMayBeDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'File may be damaged.'**
+  String get fileMayBeDamaged;
+
+  /// No description provided for @notEnoughSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough space'**
+  String get notEnoughSpace;
+
+  /// No description provided for @spaceNeededFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs {needed} · {free} free'**
+  String spaceNeededFree(String needed, String free);
+
+  /// No description provided for @spaceFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free'**
+  String spaceFree(String free);
+
+  /// No description provided for @cantCopyHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t copy here'**
+  String get cantCopyHere;
+
+  /// No description provided for @cantMoveHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t move here'**
+  String get cantMoveHere;
+
+  /// No description provided for @cantMoveNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t move {name}'**
+  String cantMoveNamed(String name);
+
+  /// No description provided for @cantExtractHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t extract here'**
+  String get cantExtractHere;
+
+  /// No description provided for @cantCompressHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t compress here'**
+  String get cantCompressHere;
 
   /// No description provided for @noSelection.
   ///
@@ -1365,12 +1437,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t create {name}'**
   String compressFailed(String name);
-
-  /// No description provided for @compressNoSpace.
-  ///
-  /// In en, this message translates to:
-  /// **'Not enough space to create {name}'**
-  String compressNoSpace(String name);
 
   /// No description provided for @compressUnreadable.
   ///

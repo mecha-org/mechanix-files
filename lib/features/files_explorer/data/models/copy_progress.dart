@@ -5,6 +5,11 @@ class CopyProgress {
   /// Share of bytes copied so far, from 0 to 1.
   final ValueNotifier<double> fraction = ValueNotifier(0);
 
+  /// Bytes the whole job copies, once measured; measured once only.
+  int? totalBytes;
+
+  int _doneBytes = 0;
+
   bool _cancelled = false;
 
   bool get isCancelled => _cancelled;
@@ -20,6 +25,12 @@ class CopyProgress {
     if (value >= 1 || value - fraction.value >= 0.01) {
       fraction.value = value;
     }
+  }
+
+  /// Adds [bytes] copied, against [totalBytes].
+  void addBytes(int bytes) {
+    _doneBytes += bytes;
+    report(_doneBytes, totalBytes ?? 0);
   }
 
   void dispose() => fraction.dispose();

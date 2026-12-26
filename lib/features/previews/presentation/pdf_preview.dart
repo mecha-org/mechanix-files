@@ -6,6 +6,7 @@ import 'package:mechanix_files/features/previews/presentation/document_viewer_ba
 import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
 import 'package:mechanix_files/features/search/presentation/search_widgets.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_failure.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 
@@ -256,7 +257,10 @@ class _PdfPreviewState extends State<PdfPreview> {
             onViewerReady: _onViewerReady,
             onPageChanged: _onPageChanged,
             onGeneralTap: _onGeneralTap,
-            errorBannerBuilder: (context, error, stack, document) {
+            // Failed to open (not a closed password sheet: that already
+            // left the preview).
+            errorBannerBuilder: (_, error, stack, document) {
+              reportDamaged(this.context);
               return const SizedBox.shrink();
             },
           ),

@@ -3,11 +3,13 @@ import 'dart:ui';
 import 'package:mechanix_files/core/constants/icons.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/commons.dart';
+import 'package:mechanix_files/core/utils/storage_space.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_details_dialog.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:widgets/widgets.dart';
 
 /// Opens the menu for the selected items in a bottom sheet.
@@ -50,6 +52,9 @@ class MultiselectActionsMenu extends StatefulWidget {
 class _MultiselectActionsMenuState extends State<MultiselectActionsMenu> {
   late final List<String> _paths =
       widget.state.selectedPathsNotifier.value.toList();
+
+  /// As in Dolphin: items their folder won't let go of can't be moved.
+  late final bool _canMove = _paths.map(p.dirname).toSet().every(canWritePath);
 
   /// Total size of the selection; folders are added up in the background.
   late final Future<int> _size = _totalSize(_paths);
@@ -163,7 +168,7 @@ class _MultiselectActionsMenuState extends State<MultiselectActionsMenu> {
                     item(
                       icon: FileIcons.move,
                       label: l10n.moveTo,
-                      enabled: hasSelection,
+                      enabled: hasSelection && _canMove,
                       onTap: () {
                         close();
                         state.handleMoveWithPicker();
@@ -182,7 +187,7 @@ class _MultiselectActionsMenuState extends State<MultiselectActionsMenu> {
                       key: const ValueKey('selection_menu_new_folder'),
                       icon: FileIcons.createFolder,
                       label: l10n.newFolderWithItems(count),
-                      enabled: hasSelection,
+                      enabled: hasSelection && _canMove,
                       onTap: () {
                         close();
                         state.handleNewFolderWithSelection();

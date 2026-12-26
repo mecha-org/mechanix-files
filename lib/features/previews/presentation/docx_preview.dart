@@ -8,6 +8,7 @@ import 'package:mechanix_files/features/previews/presentation/document_viewer_ba
 import 'package:mechanix_files/features/previews/presentation/preview_action_bar.dart';
 import 'package:mechanix_files/features/search/presentation/search_widgets.dart';
 import 'package:mechanix_files/l10n/app_localizations.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_failure.dart';
 
 /// DOCX viewer (docx_file_viewer). A tap shows the top bar and a bottom
 /// bar with search.
@@ -190,7 +191,9 @@ class _DocxPreviewState extends State<DocxPreview> {
                         if (mounted) setState(() => _loaded = true);
                       },
                       onError: (_) {
-                        if (mounted) setState(() => _hasError = true);
+                        if (!mounted) return;
+                        setState(() => _hasError = true);
+                        reportDamaged(context);
                       },
                     ),
                   ),

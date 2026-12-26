@@ -180,6 +180,18 @@
     }
   },
   "copyCancelled": "Copy cancelled",
+  "movingItems": "{count, plural, =1{Moving 1 item · {percent}%} other{Moving {count} items · {percent}%}}",
+  "@movingItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "moveCancelled": "Move cancelled",
   "readyToPaste": "{count, plural, =1{1 item ready to paste} other{{count} items ready to paste}}",
   "@readyToPaste": {
     "placeholders": {
@@ -393,15 +405,49 @@
   "incorrectPassword": "Incorrect password. Try again.",
   "fileLoadError" : "Failed to load file",
   "emptyRecentFolderMessage" : "No recent files",
-  "unsupportedFileTypeErrorMessage" : "Unsupported file type",
-  "unsupportedFileTypeErrorMessageWithType": "Files of type \"{fileType}\" are not supported",
-  "@unsupportedFileTypeErrorMessageWithType": {
+  "unsupportedFileTypeErrorMessage" : "Unsupported file type.",
+  "cantOpenNamed": "Can't open {name}",
+  "@cantOpenNamed": {
     "placeholders": {
-      "fileType": {
+      "name": {
         "type": "String"
       }
     }
   },
+  "noPermissionMessage": "You don't have permission.",
+  "fileMayBeDamaged": "File may be damaged.",
+  "notEnoughSpace": "Not enough space",
+  "spaceNeededFree": "Needs {needed} · {free} free",
+  "@spaceNeededFree": {
+    "placeholders": {
+      "needed": {
+        "type": "String"
+      },
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceFree": "{free} free",
+  "@spaceFree": {
+    "placeholders": {
+      "free": {
+        "type": "String"
+      }
+    }
+  },
+  "cantCopyHere": "Can't copy here",
+  "cantMoveHere": "Can't move here",
+  "cantMoveNamed": "Can't move {name}",
+  "@cantMoveNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cantExtractHere": "Can't extract here",
+  "cantCompressHere": "Can't compress here",
    "noSelection": "No selection",
   "selectedItems": "{count} selected",
   "@selectedItems": {
@@ -693,14 +739,6 @@
   },
   "compressFailed": "Couldn't create {name}",
   "@compressFailed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "compressNoSpace": "Not enough space to create {name}",
-  "@compressNoSpace": {
     "placeholders": {
       "name": {
         "type": "String"

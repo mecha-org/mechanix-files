@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:mechanix_files/core/constants/errno.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/copy_progress.dart';
 import 'package:mechanix_files/features/files_explorer/data/zip_extractor.dart';
 import 'package:path/path.dart' as p;
@@ -276,8 +277,6 @@ const _precompressedExtensions = {
 bool _isPrecompressed(String path) =>
     _precompressedExtensions.contains(p.extension(path).toLowerCase());
 
-const _enospc = 28;
-
 /// Lists every entry under [sources], top-level names made unique.
 List<_Item> _collect(List<String> sources, String skipPath) {
   final items = <_Item>[];
@@ -424,7 +423,7 @@ void _compressWorker(_CompressJob job) {
   } on _Unreadable catch (e) {
     send.send(_Failed(_FailKind.unreadable, 'unreadable', path: e.path));
   } on io.FileSystemException catch (e) {
-    if (e.osError?.errorCode == _enospc) {
+    if (e.osError?.errorCode == Errno.noSpace) {
       send.send(_Failed(_FailKind.noSpace, e.toString()));
     } else if (e.path != null && e.path != job.partPath) {
       send.send(_Failed(_FailKind.unreadable, e.toString(), path: e.path));

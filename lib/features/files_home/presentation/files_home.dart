@@ -9,11 +9,11 @@ import 'package:mechanix_files/features/files_explorer/presentation/file_explore
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/app_logger.dart';
 import 'package:mechanix_files/core/utils/commons.dart';
+import 'package:mechanix_files/core/utils/error_sheet.dart';
 import 'package:mechanix_files/core/utils/snackbar.dart';
 import 'package:mechanix_files/features/files_home/data/device_monitor.dart';
 import 'package:mechanix_files/features/files_home/data/location_stats.dart';
 import 'package:mechanix_files/features/files_home/data/udisks_service.dart';
-import 'package:mechanix_files/features/files_home/presentation/drive_error_sheet.dart';
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
 import 'package:mechanix_files/features/recents/presentation/recent_files.dart';
 import 'package:mechanix_files/features/trash/bloc/trash_bloc.dart';
@@ -128,8 +128,10 @@ class FileHomePageState extends State<FileHomePage> {
   }
 
   Future<void> _readDrives({required bool force}) async {
+    // Noted before reading: udisks may become available meanwhile.
+    final fromUdisks = _udisks.isAvailable;
     final usbDrives =
-        _udisks.isAvailable
+        fromUdisks
             ? [for (final v in _udisks.volumes) RemovableDrive.fromVolume(v)]
             : await findRemovableDrives();
     final drives = [...usbDrives, ...await findPhones()];
@@ -138,7 +140,6 @@ class FileHomePageState extends State<FileHomePage> {
         drives.any((drive) => !_drives.contains(drive));
     if (!mounted) return;
 
-    final fromUdisks = _udisks.isAvailable;
     // Not on the first read: drives plugged in before the app started.
     if (_lastReadFromUdisks == fromUdisks) {
       _reportUsbChanges(_usbIds(_drives), _usbIds(drives));
@@ -213,8 +214,12 @@ class FileHomePageState extends State<FileHomePage> {
         final l10n = AppLocalizations.of(context)!;
         // A sheet, not a snackbar: the user has to act (as on Android/iOS).
         // The raw udisks error is only logged.
-        await showDriveErrorSheet(
+        await showErrorSheet(
           context,
+          icon:
+              failure == MountFailure.notAuthorized
+                  ? ErrorSheetIcon.lock
+                  : ErrorSheetIcon.error,
           title: l10n.mountFailed(_driveLabel(l10n, drive)),
           message: _mountFailureText(l10n, failure),
         );

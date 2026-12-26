@@ -1,9 +1,13 @@
 import 'package:equatable/equatable.dart';
 import 'package:file/file.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/file_operation_error.dart';
 
 class FilesState extends Equatable {
   final bool loading;
   final String? error;
+
+  /// Details of a failed copy or move, set with [error].
+  final FileOperationError? operationError;
 
   final bool isCopyMode;
   final List<String> copiedPaths;
@@ -24,6 +28,7 @@ class FilesState extends Equatable {
   const FilesState({
     this.loading = false,
     this.error,
+    this.operationError,
 
     this.isCopyMode = false,
     this.copiedPaths = const [],
@@ -47,6 +52,9 @@ class FilesState extends Equatable {
     /// Pass null to clear the error; leave out to keep it.
     Object? error = _keepError,
 
+    /// Kept with the error, cleared with it.
+    FileOperationError? operationError,
+
     bool? isCopyMode,
     List<String>? copiedPaths,
     List<String>? conflictingPaths,
@@ -65,6 +73,9 @@ class FilesState extends Equatable {
     return FilesState(
       loading: loading ?? this.loading,
       error: identical(error, _keepError) ? this.error : error as String?,
+      operationError:
+          operationError ??
+          (identical(error, _keepError) ? this.operationError : null),
       isCopyMode: isCopyMode ?? this.isCopyMode,
       copiedPaths: copiedPaths ?? this.copiedPaths,
       isMoveMode: isMoveMode ?? this.isMoveMode,
@@ -87,6 +98,7 @@ class FilesState extends Equatable {
     isCopyMode,
     copiedPaths,
     error,
+    operationError,
     isMoveMode,
     movedPaths,
     currentSortBy,

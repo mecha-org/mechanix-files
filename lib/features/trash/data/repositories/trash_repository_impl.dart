@@ -3,6 +3,7 @@ import 'dart:io' as io;
 
 import 'package:file/file.dart';
 import 'package:file/local.dart';
+import 'package:mechanix_files/core/constants/errno.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/app_logger.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/conflict_resolution_strategy.dart';
@@ -534,9 +535,11 @@ class TrashRepositoryImpl implements TrashRepository {
   static TrashFailure _failureOf(FileSystemException e) => switch (e
       .osError
       ?.errorCode) {
-    1 || 13 || 30 => TrashFailure.permissionDenied, // EPERM, EACCES, EROFS
-    2 => TrashFailure.notFound, // ENOENT
-    18 => TrashFailure.notTrashable, // EXDEV
+    Errno.notPermitted ||
+    Errno.accessDenied ||
+    Errno.readOnly => TrashFailure.permissionDenied,
+    Errno.notFound => TrashFailure.notFound,
+    Errno.crossDevice => TrashFailure.notTrashable,
     _ => TrashFailure.failed,
   };
 }

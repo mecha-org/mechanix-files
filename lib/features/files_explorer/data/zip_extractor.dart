@@ -45,7 +45,10 @@ class ZipEmpty implements Exception {
 class ExtractFailed implements Exception {
   final String message;
 
-  const ExtractFailed(this.message);
+  /// The file that failed, when known: the zip or an extracted item.
+  final String? path;
+
+  const ExtractFailed(this.message, {this.path});
 
   @override
   String toString() => 'ExtractFailed: $message';
@@ -63,6 +66,8 @@ class ZipExtractor {
       return await Isolate.run(() => _inspectSync(zipPath));
     } on ArchivePasswordException {
       throw const ZipPasswordProtected();
+    } on io.FileSystemException catch (e) {
+      throw ExtractFailed(e.toString(), path: e.path);
     } catch (e) {
       throw ExtractFailed(e.toString());
     }
@@ -191,7 +196,7 @@ class ZipExtractor {
         finish(
           message.passwordProtected
               ? const ZipPasswordProtected()
-              : ExtractFailed(message.message),
+              : ExtractFailed(message.message, path: message.path),
         );
       } else if (message is List) {
         // Uncaught worker error: [error, stack].
@@ -317,9 +322,10 @@ class _Done {
 
 class _Failed {
   final String message;
+  final String? path;
   final bool passwordProtected;
 
-  const _Failed(this.message, {this.passwordProtected = false});
+  const _Failed(this.message, {this.path, this.passwordProtected = false});
 }
 
 /// Reports bytes written on each flush (~1 MB), for progress within a file.
@@ -404,6 +410,8 @@ void _extractWorker(_ExtractJob job) {
     send.send(const _Done());
   } on ArchivePasswordException catch (e) {
     send.send(_Failed(e.message, passwordProtected: true));
+  } on io.FileSystemException catch (e) {
+    send.send(_Failed(e.toString(), path: e.path));
   } catch (e) {
     send.send(_Failed(e.toString()));
   } finally {

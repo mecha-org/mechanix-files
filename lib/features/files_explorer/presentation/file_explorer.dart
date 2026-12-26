@@ -6,11 +6,13 @@ import 'package:mechanix_files/core/utils/app_logger.dart';
 import 'package:mechanix_files/core/constants/path_constants.dart';
 import 'package:mechanix_files/core/utils/commons.dart';
 import 'package:mechanix_files/core/utils/snackbar.dart';
+import 'package:mechanix_files/core/utils/storage_space.dart';
 import 'package:mechanix_files/features/files_explorer/blocs/file_boc.dart';
 import 'package:mechanix_files/features/files_explorer/blocs/file_event.dart';
 import 'package:mechanix_files/features/files_explorer/blocs/file_state.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
 import 'package:mechanix_files/features/files_explorer/data/models/copy_progress.dart';
+import 'package:mechanix_files/features/files_explorer/data/models/file_operation_error.dart';
 import 'package:mechanix_files/features/files_explorer/data/repositories/file_repository.dart';
 import 'package:mechanix_files/features/files_explorer/data/zip_compressor.dart';
 import 'package:mechanix_files/features/files_explorer/data/zip_extractor.dart';
@@ -27,6 +29,7 @@ import 'package:mechanix_files/features/trash/presentation/trash.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/multiselect_actions_menu.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/name_sheet.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/paste_handler.dart';
+import 'package:mechanix_files/features/files_explorer/presentation/storage_sheets.dart';
 import 'package:mechanix_files/features/files_home/data/models/file_item.dart';
 import 'package:mechanix_files/features/search/presentation/search_page.dart';
 import 'package:mechanix_files/features/trash/bloc/trash_bloc.dart';
@@ -278,6 +281,8 @@ class FileExplorerPageState extends State<FileExplorerPage> {
           listener: (context, state) {
             final l10n = AppLocalizations.of(context)!;
             final error = state.error ?? '';
+            final failure = state.operationError;
+            if (failure != null && _showOperationError(l10n, failure)) return;
             showAppSnackbar(
               context,
               error.startsWith('Failed to copy')
@@ -548,6 +553,40 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     setHasSelection(hasSelection);
   }
 
+  /// The sheet for a copy or move that hit no space or no permission;
+  /// false for other errors.
+  bool _showOperationError(
+    AppLocalizations l10n,
+    FileOperationError failure,
+  ) {
+    final copying = failure.operation == FileOperation.copy;
+    switch (failure.kind) {
+      case FileErrorKind.noSpace:
+        showNotEnoughSpaceSheet(
+          context,
+          destination: failure.destination,
+          needed: failure.needed,
+          space: failure.space,
+          onTrashClosed: controller.reload,
+        );
+        return true;
+      case FileErrorKind.noPermission:
+        final name = p.basename(failure.path ?? '');
+        showNotAllowedSheet(
+          context,
+          title: switch (failure.failedEnd) {
+            TransferEnd.destination =>
+              copying ? l10n.cantCopyHere : l10n.cantMoveHere,
+            TransferEnd.source =>
+              copying ? l10n.cantOpenNamed(name) : l10n.cantMoveNamed(name),
+          },
+        );
+        return true;
+      case FileErrorKind.other:
+        return false;
+    }
+  }
+
   /// Copies [items] (default: the selected items) to the clipboard.
   void handleCopy([List<String>? items]) {
     final paths = items ?? selectedPathsNotifier.value.toList();
@@ -622,16 +661,23 @@ class FileExplorerPageState extends State<FileExplorerPage> {
 
     totalMovedCount = paths.length;
     final completer = Completer<void>();
+    final bar = PasteProgressBar(
+      context,
+      (percent) => l10n.movingItems(paths.length, percent),
+    );
     bloc.add(
       Move(
         sourcePaths: paths,
         destinationPath: destination,
         completer: completer,
+        progress: bar.progress,
       ),
     );
 
     // With conflicts the listener takes over and shows the result.
     final outcome = await waitForPaste(bloc, completer);
+    final cancelled = bar.cancelled;
+    bar.close();
     if (!mounted || outcome == PasteOutcome.conflicts) return;
     if (outcome == PasteOutcome.failed) {
       // The error listener shows "Couldn't move the items".
@@ -643,7 +689,11 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     totalMovedCount = null;
     await controller.reload();
     if (!mounted) return;
-    showMovedSnackbar(paths.length, destination);
+    if (cancelled) {
+      showAppSnackbar(context, l10n.moveCancelled);
+    } else {
+      showMovedSnackbar(paths.length, destination);
+    }
   }
 
   /// "3 items moved to Documents", with VIEW opening [destination].
@@ -880,9 +930,30 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     final startPath = controller.getCurrentPath;
     final fromSearch = _searchRoute?.isActive ?? false;
 
+    // Size for the space check; busy meanwhile, so a tap can't start another.
+    // A bad zip fails in the extraction.
+    ZipSummary? summary;
+    _extracting = true;
+    try {
+      try {
+        summary = await ZipExtractor.inspect(zipPath);
+      } catch (_) {
+        summary = null;
+      }
+      if (!mounted) return;
+      if (!await _canExtractTo(summary, p.dirname(zipPath))) return;
+    } finally {
+      _extracting = false;
+    }
+
     final folder = await _runExtraction(
       zipPath,
-      (progress) => ZipExtractor.extractHere(zipPath, progress: progress),
+      p.dirname(zipPath),
+      (progress) => ZipExtractor.extractHere(
+        zipPath,
+        progress: progress,
+        summary: summary,
+      ),
     );
     if (folder == null || !mounted) return;
 
@@ -962,9 +1033,16 @@ class FileExplorerPageState extends State<FileExplorerPage> {
       ),
     );
     if (destination == null || !mounted) return;
+    _extracting = true;
+    try {
+      if (!await _canExtractTo(summary, destination)) return;
+    } finally {
+      _extracting = false;
+    }
 
     final created = await _runExtraction(
       zipPath,
+      destination,
       (progress) => ZipExtractor.extractTo(
         zipPath,
         destination,
@@ -992,6 +1070,7 @@ class FileExplorerPageState extends State<FileExplorerPage> {
   /// Runs [extract] with a progress snackbar; null if cancelled or failed.
   Future<T?> _runExtraction<T>(
     String zipPath,
+    String destination,
     Future<T> Function(CopyProgress progress) extract,
   ) {
     final l10n = AppLocalizations.of(context)!;
@@ -999,18 +1078,49 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     return _runZipJob(
       extract,
       name: name,
+      destination: destination,
+      // An unreadable zip is the source's problem, not the folder's.
+      notAllowedTitle:
+          (error) =>
+              _failedOnZip(error, destination)
+                  ? l10n.cantOpenNamed(name)
+                  : l10n.cantExtractHere,
       label: (slot, percent) => l10n.extractingNamed(slot, percent),
       errorMessage: (e) => _extractErrorMessage(l10n, zipPath, e),
       setBusy: (busy) => _extracting = busy,
     );
   }
 
-  /// Runs [job] with a progress snackbar labelled by [label] and a CANCEL
-  /// action; null if cancelled or failed, after showing [errorMessage].
-  /// A long [name] is shortened in the middle; the percentage always shows.
+  /// False, after its sheet, if [destination] isn't writable or the
+  /// unpacked zip ([summary], if read) doesn't fit, as copy checks.
+  Future<bool> _canExtractTo(ZipSummary? summary, String destination) async {
+    if (!canWritePath(destination)) {
+      final l10n = AppLocalizations.of(context)!;
+      await showNotAllowedSheet(context, title: l10n.cantExtractHere);
+      return false;
+    }
+    if (summary == null) return true;
+    final space = await storageSpaceOf(destination);
+    if (space == null || summary.uncompressedSize <= space.free) return true;
+    if (mounted) {
+      await showNotEnoughSpaceSheet(
+        context,
+        destination: destination,
+        needed: summary.uncompressedSize,
+        space: space,
+        onTrashClosed: controller.reload,
+      );
+    }
+    return false;
+  }
+
+  /// Runs [job] with a progress snackbar and CANCEL; null if cancelled or
+  /// failed. No space or no permission shows its sheet, else [errorMessage].
   Future<T?> _runZipJob<T>(
     Future<T> Function(CopyProgress progress) job, {
     required String name,
+    required String destination,
+    required String Function(Object error) notAllowedTitle,
     required String Function(String nameSlot, int percent) label,
     required String Function(Object error) errorMessage,
     required void Function(bool busy) setBusy,
@@ -1043,12 +1153,12 @@ class FileExplorerPageState extends State<FileExplorerPage> {
       );
     });
 
-    String? message;
+    Object? error;
     T? result;
     try {
       result = await job(progress);
     } catch (e) {
-      message = errorMessage(e);
+      error = e;
     } finally {
       setBusy(false);
       showTimer.cancel();
@@ -1058,14 +1168,33 @@ class FileExplorerPageState extends State<FileExplorerPage> {
       labelText.dispose();
     }
 
-    if (message != null) {
-      if (mounted) {
-        showAppSnackbar(context, message);
-        await controller.reload();
+    if (error != null) {
+      if (!mounted) return null;
+      final kind =
+          error is CompressNoSpace
+              ? FileErrorKind.noSpace
+              : FileErrorKind.of(error);
+      switch (kind) {
+        case FileErrorKind.noSpace:
+          // Reloaded below, also after OPEN TRASH.
+          await showNotEnoughSpaceSheet(context, destination: destination);
+        case FileErrorKind.noPermission:
+          await showNotAllowedSheet(context, title: notAllowedTitle(error));
+        case FileErrorKind.other:
+          showAppSnackbar(context, errorMessage(error));
       }
+      if (mounted) await controller.reload();
       return null;
     }
     return result;
+  }
+
+  /// Whether [error] is about the zip, not the [destination] folder.
+  static bool _failedOnZip(Object error, String destination) {
+    final path = error is ExtractFailed ? error.path : null;
+    return path != null &&
+        path != destination &&
+        !p.isWithin(destination, path);
   }
 
   /// Snackbar text for an extraction error.
@@ -1112,6 +1241,12 @@ class FileExplorerPageState extends State<FileExplorerPage> {
       folder = picked;
     }
 
+    // Checked before asking for a name, as copy and move check first.
+    if (!canWritePath(folder)) {
+      await showNotAllowedSheet(context, title: l10n.cantCompressHere);
+      return;
+    }
+
     final suggested = ZipCompressor.suggestedName(
       paths,
       folder,
@@ -1147,6 +1282,8 @@ class FileExplorerPageState extends State<FileExplorerPage> {
         progress: progress,
       ),
       name: zipName,
+      destination: folder,
+      notAllowedTitle: (_) => l10n.cantCompressHere,
       label: (slot, percent) => l10n.compressingNamed(slot, percent),
       errorMessage: (e) => _compressErrorMessage(l10n, zipName, e),
       setBusy: (busy) => _compressing = busy,
@@ -1199,7 +1336,6 @@ class FileExplorerPageState extends State<FileExplorerPage> {
     Object error,
   ) {
     if (error is CompressCancelled) return l10n.compressCancelled;
-    if (error is CompressNoSpace) return l10n.compressNoSpace(zipName);
     if (error is CompressUnreadable) {
       return l10n.compressUnreadable(p.basename(error.path));
     }

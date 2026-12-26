@@ -297,6 +297,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get copyCancelled => 'Copy cancelled';
 
   @override
+  String movingItems(int count, int percent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Moving $count items · $percent%',
+      one: 'Moving 1 item · $percent%',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get moveCancelled => 'Move cancelled';
+
+  @override
   String readyToPaste(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -586,12 +600,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emptyRecentFolderMessage => 'No recent files';
 
   @override
-  String get unsupportedFileTypeErrorMessage => 'Unsupported file type';
+  String get unsupportedFileTypeErrorMessage => 'Unsupported file type.';
 
   @override
-  String unsupportedFileTypeErrorMessageWithType(String fileType) {
-    return 'Files of type \"$fileType\" are not supported';
+  String cantOpenNamed(String name) {
+    return 'Can\'t open $name';
   }
+
+  @override
+  String get noPermissionMessage => 'You don\'t have permission.';
+
+  @override
+  String get fileMayBeDamaged => 'File may be damaged.';
+
+  @override
+  String get notEnoughSpace => 'Not enough space';
+
+  @override
+  String spaceNeededFree(String needed, String free) {
+    return 'Needs $needed · $free free';
+  }
+
+  @override
+  String spaceFree(String free) {
+    return '$free free';
+  }
+
+  @override
+  String get cantCopyHere => 'Can\'t copy here';
+
+  @override
+  String get cantMoveHere => 'Can\'t move here';
+
+  @override
+  String cantMoveNamed(String name) {
+    return 'Can\'t move $name';
+  }
+
+  @override
+  String get cantExtractHere => 'Can\'t extract here';
+
+  @override
+  String get cantCompressHere => 'Can\'t compress here';
 
   @override
   String get noSelection => 'No selection';
@@ -909,11 +959,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String compressFailed(String name) {
     return 'Couldn\'t create $name';
-  }
-
-  @override
-  String compressNoSpace(String name) {
-    return 'Not enough space to create $name';
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:mechanix_files/core/services/open_with_service.dart';
 import 'package:mechanix_files/core/utils/app_file_system.dart';
 import 'package:mechanix_files/core/utils/commons.dart' as utils;
 import 'package:mechanix_files/core/utils/snackbar.dart';
+import 'package:mechanix_files/core/utils/storage_space.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/commons.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
@@ -50,6 +51,8 @@ class SingleSelectActionsMenu extends StatelessWidget {
     final isFile = fs.isFileSync(path);
     final close = closeSingleSelectActionsSheet;
     final inTrash = _isInTrash(path);
+    // As in Dolphin: an item its folder won't let go of can't be moved.
+    final canMove = canWritePath(p.dirname(path));
 
     // "16 Mar 2026 · 2.4 MB" (no size for folders).
     String subtitle = '';
@@ -66,6 +69,7 @@ class SingleSelectActionsMenu extends StatelessWidget {
       required Widget icon,
       required String label,
       required VoidCallback onTap,
+      bool enabled = true,
       Key? key,
     }) {
       return MechanixListTile(
@@ -73,6 +77,7 @@ class SingleSelectActionsMenu extends StatelessWidget {
         leadingWidgets: [icon],
         label: Text(label, style: theme.textTheme.titleMedium),
         gap: 12,
+        enabled: enabled,
         onTap: onTap,
       );
     }
@@ -151,6 +156,7 @@ class SingleSelectActionsMenu extends StatelessWidget {
                       key: const ValueKey('single_select_cut'),
                       icon: const Icon(Icons.content_cut, size: 24),
                       label: l10n.cut,
+                      enabled: canMove,
                       onTap: () {
                         close();
                         state.handleCut([path]);
@@ -159,6 +165,7 @@ class SingleSelectActionsMenu extends StatelessWidget {
                     item(
                       icon: asset(FileIcons.createFolder),
                       label: l10n.newFolderWithSingleItem,
+                      enabled: canMove,
                       onTap: () {
                         close();
                         state.handleCreateFolderWithItems(path);
@@ -167,6 +174,7 @@ class SingleSelectActionsMenu extends StatelessWidget {
                     item(
                       icon: asset(FileIcons.move),
                       label: l10n.moveTo,
+                      enabled: canMove,
                       onTap: () {
                         close();
                         state.handleMoveWithPicker([path]);

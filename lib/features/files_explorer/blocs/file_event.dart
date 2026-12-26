@@ -80,10 +80,15 @@ class Move extends FilesEvent {
   final String destinationPath;
   final Completer<void>? completer;
 
+  /// Reports progress of moves to another storage, and lets them be
+  /// cancelled.
+  final CopyProgress? progress;
+
   Move({
     required this.sourcePaths,
     required this.destinationPath,
     this.completer,
+    this.progress,
   });
 }
 

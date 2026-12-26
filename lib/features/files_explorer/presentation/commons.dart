@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:io' as io;
 import 'dart:ui' as ui;
 
+import 'package:mechanix_files/core/constants/errno.dart';
 import 'package:mechanix_files/core/services/open_with_service.dart';
+import 'package:mechanix_files/core/utils/app_file_system.dart';
+import 'package:mechanix_files/core/utils/error_sheet.dart';
 import 'package:mechanix_files/core/utils/snackbar.dart';
+import 'package:mechanix_files/core/utils/storage_space.dart';
 import 'package:mechanix_files/features/files_explorer/controllers/file_manager_controller.dart';
 import 'package:mechanix_files/features/files_explorer/data/zip_extractor.dart';
 import 'package:mechanix_files/features/files_explorer/presentation/file_explorer.dart';
@@ -12,6 +17,7 @@ import 'package:mechanix_files/features/previews/presentation/code_preview.dart'
 import 'package:mechanix_files/features/previews/presentation/docx_preview.dart';
 import 'package:mechanix_files/features/previews/presentation/image.dart';
 import 'package:mechanix_files/features/previews/presentation/pdf_preview.dart';
+import 'package:mechanix_files/features/previews/presentation/preview_failure.dart';
 import 'package:mechanix_files/features/previews/presentation/video.dart';
 import 'package:mechanix_files/features/recents/blocs/recent_file_event.dart';
 import 'package:mechanix_files/features/recents/blocs/recent_files_bloc.dart';
@@ -43,7 +49,8 @@ bool hasInAppPreview(String path) {
 }
 
 /// Opens a tapped file: in its default app if it has one (portal OpenFile,
-/// `ask: false`), else in the app's own preview, else shows "unsupported".
+/// `ask: false`), else in the app's own preview, else the "unsupported"
+/// sheet. An unreadable file shows the "no permission" sheet.
 Future<void> handleFileTap(
   BuildContext context,
   io.FileSystemEntity file,
@@ -59,6 +66,8 @@ Future<void> handleFileTap(
     state?.toggleSelection(fullPath);
     return;
   }
+
+  if (!await canOpenFile(context, fullPath) || !context.mounted) return;
 
   // Zips open the extract sheet.
   if (state != null && ZipExtractor.isZip(fullPath)) {
@@ -90,96 +99,91 @@ Future<void> handleFileTap(
     // Add to recent once (only for supported types)
     context.read<RecentFilesBloc>().add(AddToRecentFiles(fullPath));
   } else {
-    showUnsupportedFileToastMessage(context, fileType);
+    await showUnsupportedFileSheet(context, fullPath);
     return;
   }
 
   if (isText) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (_) => CodePreview(
-              rootContext: context,
-              filePath: fullPath,
-              state: state,
-            ),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) =>
+            CodePreview(rootContext: context, filePath: fullPath, state: state),
       ),
     );
     return;
   }
 
   if (isAudio) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AudioPreview(filePath: fullPath, state: state),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) => AudioPreview(filePath: fullPath, state: state),
       ),
     );
     return;
   }
 
   if (isVideo) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (_) => VideoPreview(
-              filePath: fullPath,
-              rootContext: context,
-              state: state,
-            ),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) => VideoPreview(
+          filePath: fullPath,
+          rootContext: context,
+          state: state,
+        ),
       ),
     );
     return;
   }
 
   if (isPdf) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (_) => PdfPreview(
-              rootContext: context,
-              filePath: fullPath,
-              state: state,
-            ),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) =>
+            PdfPreview(rootContext: context, filePath: fullPath, state: state),
       ),
     );
     return;
   }
 
   if (isDocx) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder:
-            (_) => DocxPreview(
-              rootContext: context,
-              filePath: fullPath,
-              state: state,
-            ),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) =>
+            DocxPreview(rootContext: context, filePath: fullPath, state: state),
       ),
     );
     return;
   }
 
   if (isImage) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ImagePreview(imagePath: fullPath, state: state),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) => ImagePreview(imagePath: fullPath, state: state),
       ),
     );
     return;
   }
 }
 
-void handleTap(
+/// Opens a file from Recent in the app's own preview.
+Future<void> handleTap(
   BuildContext context,
   String fullPath,
   RecentFilesExplorerPageState? state,
-) {
+) async {
+  if (!await canOpenFile(context, fullPath) || !context.mounted) return;
   final fileType = p.extension(fullPath).toLowerCase();
 
   // Determine supported type
@@ -197,73 +201,106 @@ void handleTap(
     // Add to recent once (only for supported types)
     context.read<RecentFilesBloc>().add(AddToRecentFiles(fullPath));
   } else {
-    showUnsupportedFileToastMessage(context, fileType);
+    await showUnsupportedFileSheet(context, fullPath);
     return;
   }
   if (isText) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CodePreview(rootContext: context, filePath: fullPath),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) => CodePreview(rootContext: context, filePath: fullPath),
       ),
     );
     return;
   }
 
   if (isAudio) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => AudioPreview(filePath: fullPath)),
+    unawaited(
+      openPreview(context, fullPath, (_) => AudioPreview(filePath: fullPath)),
     );
     return;
   }
 
   if (isVideo) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => VideoPreview(filePath: fullPath, rootContext: context),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) => VideoPreview(filePath: fullPath, rootContext: context),
       ),
     );
     return;
   }
 
   if (isPdf) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => PdfPreview(rootContext: context, filePath: fullPath),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) => PdfPreview(rootContext: context, filePath: fullPath),
       ),
     );
     return;
   }
 
   if (isDocx) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => DocxPreview(rootContext: context, filePath: fullPath),
+    unawaited(
+      openPreview(
+        context,
+        fullPath,
+        (_) => DocxPreview(rootContext: context, filePath: fullPath),
       ),
     );
     return;
   }
 
   if (isImage) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ImagePreview(imagePath: fullPath)),
+    unawaited(
+      openPreview(context, fullPath, (_) => ImagePreview(imagePath: fullPath)),
     );
     return;
   }
 }
 
-void showUnsupportedFileToastMessage(BuildContext context, String fileType) {
-  showAppSnackbar(
+/// False, after the no-permission sheet, if [path] can't be read; other
+/// errors are left to the preview.
+Future<bool> canOpenFile(BuildContext context, String path) async {
+  // Opening a file on a phone goes over USB: its app reports this instead.
+  if (await isOnSlowMount(path)) return true;
+  try {
+    final file = await AppFileSystem.instance.file(path).open();
+    await file.close();
+    return true;
+  } on io.FileSystemException catch (e) {
+    final code = e.osError?.errorCode;
+    if (code != Errno.accessDenied && code != Errno.notPermitted) return true;
+    if (context.mounted) {
+      final l10n = AppLocalizations.of(context)!;
+      await showErrorSheet(
+        context,
+        icon: ErrorSheetIcon.lock,
+        title: l10n.cantOpenNamed(p.basename(path)),
+        message: l10n.noPermissionMessage,
+      );
+    }
+    return false;
+  }
+}
+
+/// "Can't open x · Unsupported file type.", with OPEN WITH.
+Future<void> showUnsupportedFileSheet(BuildContext context, String path) async {
+  final l10n = AppLocalizations.of(context)!;
+  final openWith = await showErrorSheet(
     context,
-    fileType.isEmpty
-        ? AppLocalizations.of(context)!.unsupportedFileTypeErrorMessage
-        : AppLocalizations.of(
-          context,
-        )!.unsupportedFileTypeErrorMessageWithType(fileType),
+    icon: ErrorSheetIcon.error,
+    title: l10n.cantOpenNamed(p.basename(path)),
+    message: l10n.unsupportedFileTypeErrorMessage,
+    actionLabel: l10n.openWith,
   );
+  if (!openWith) return;
+  final result = await OpenWithService.openWith(path);
+  if (result == OpenWithResult.failed && context.mounted) {
+    showAppSnackbar(context, l10n.cannotOpenFile);
+  }
 }
